@@ -350,13 +350,17 @@ public class OrderService {
     }
 
     /**
-     * Retrieves all orders waiting for payment and calculates the total if missing.
+     * Orders of one branch that are waiting for payment, filling in the
+     * total when it is missing. No branch means no orders: billing is
+     * always scoped to the signed-in branch.
      */
     public List<Order> getOrdersForBilling(Long branchId) {
-        List<Order> allOrders = orderRepo.findAll(Sort.by(Sort.Direction.ASC, "orderTime"));
-        List<Order> billingOrders = allOrders.stream()
+        if (branchId == null) {
+            return List.of();
+        }
+        List<Order> billingOrders = orderRepo.findAll(Sort.by(Sort.Direction.ASC, "orderTime")).stream()
                 .filter(o -> "PAYMENT".equals(o.getStatus()) || "UPFRONT_PAYMENT".equals(o.getStatus()))
-                .filter(o -> branchId == null || branchId.equals(o.getBranchId()))
+                .filter(o -> branchId.equals(o.getBranchId()))
                 .collect(Collectors.toList());
 
         for (Order order : billingOrders) {
@@ -373,18 +377,22 @@ public class OrderService {
     }
 
     /**
-     * Convenience no-arg overload: returns orders waiting for payment across
-     * ALL branches.
+     * Paid (in kitchen or completed) and refunded orders of the given
+     * branches placed within the period, newest first. This is the order
+     * list behind the Billing history tab, the dashboard and the CSV
+     * exports. An empty branch list returns no orders, so a caller can
+     * never get every organization's orders by passing nothing.
      */
-    public List<Order> getOrdersForBilling() {
-        return getOrdersForBilling(null);
-    }
-
-    public List<Order> getTodayBillingHistory(Long branchId) {
+    public List<Order> getPaidOrderHistory(java.util.Collection<Long> branchIds, DashboardPeriod period) {
+        if (branchIds == null || branchIds.isEmpty()) {
+            return List.of();
+        }
+        DateRange range = dateRange(period);
         return orderRepo.findAll(Sort.by(Sort.Direction.DESC, "orderTime")).stream()
-                .filter(o -> o.getOrderTime() != null && o.getOrderTime().toLocalDate().equals(LocalDate.now()))
+                .filter(o -> o.getOrderTime() != null)
+                .filter(o -> !o.getOrderTime().isBefore(range.start()) && !o.getOrderTime().isAfter(range.end()))
                 .filter(o -> List.of("KITCHEN", "COMPLETED", "REFUNDED").contains(o.getStatus()))
-                .filter(o -> branchId == null || branchId.equals(o.getBranchId()))
+                .filter(o -> o.getBranchId() != null && branchIds.contains(o.getBranchId()))
                 .toList();
     }
 
@@ -468,7 +476,7 @@ public class OrderService {
      * Public wrapper around the private {@link #buildDashboardStats}
      * so that the dashboard controller can build the chart payload
      * directly from a list of orders it already fetched (e.g. via
-     * {@link #getTodayBillingHistory}, which is the SAME query the
+     * {@link #getPaidOrderHistory}, which is the SAME query the
      * Billing & History page uses). This guarantees the dashboard
      * shows exactly the orders the Billing page shows.
      */
@@ -483,7 +491,7 @@ public class OrderService {
         Map<String, Double> revenueByDate = paidOrders.stream()
                 .collect(Collectors.groupingBy(
                         o -> o.getOrderTime().format(dtf),
-                        LinkedHashMap::new,
+                        java.util.TreeMap::new, // yyyy-MM-dd keys: oldest day first, whatever the input order
                         Collectors.summingDouble(o -> o.getTotalAmount() == null ? 0.0 : o.getTotalAmount())
                 ));
 

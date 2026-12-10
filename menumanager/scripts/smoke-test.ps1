@@ -119,6 +119,33 @@ function Get-Order([string]$id, [string]$token) {
     Get-Json (Invoke-Http -Path ('/api/order/' + $id + '?t=' + [uri]::EscapeDataString($token)))
 }
 
+# True when a billing page shows any of the orders (pending card, history
+# row or refund button).
+function Test-ShowsOrder([string]$body, $orderList) {
+    foreach ($o in $orderList) {
+        $id = [regex]::Escape($o.Id)
+        if ($body -match ('value="' + $id + '"|Order #<span>' + $id + '</span>|openRefundModal\(' + $id + '\)|<td class="fw-bold[^"]*">#?' + $id + '</td>')) {
+            return $true
+        }
+    }
+    return $false
+}
+
+# True when a CSV export has a row for any of the orders.
+function Test-CsvHasOrder([string]$body, $orderList) {
+    foreach ($o in $orderList) {
+        if ($body -match ('(?m)^' + [regex]::Escape($o.Id) + ',')) { return $true }
+    }
+    return $false
+}
+
+# The dashboard's chart data, parsed from its inline JSON.
+function Get-DashboardData([string]$body) {
+    $m = [regex]::Match($body, '<script id="dashboard-data" type="application/json">([^<]*)</script>')
+    if (-not $m.Success) { return $null }
+    try { return $m.Groups[1].Value | ConvertFrom-Json } catch { return $null }
+}
+
 # ---------------------------------------------------------------------------
 # fake data
 # ---------------------------------------------------------------------------
@@ -362,6 +389,18 @@ Write-Section 'Billing and kitchen (branch A staff)'
 # ---------------------------------------------------------------------------
 $billing = Invoke-Http -Jar $a.StaffJar -Path '/billing'
 Test-Check 'billing lists the unpaid orders' (($orders | Where-Object { $billing.Body -match ('value="' + $_.Id + '"') }).Count -eq $orders.Count)
+Test-Check 'billing names the signed-in branch' ($billing.Body -match [regex]::Escape($a.BranchName))
+
+$billingB = Invoke-Http -Jar $b.StaffJar -Path '/billing'
+Test-Check "branch B billing does not list branch A's unpaid orders" ($billingB.Code -eq 200 -and -not (Test-ShowsOrder $billingB.Body $orders)) "$($billingB.Code)"
+
+$pendingA = $orders[5]
+$r = Invoke-Http -Jar $b.StaffJar -Method POST -Path '/billing/sendToKitchen' -Form @{ orderId = $pendingA.Id }
+Test-Check "branch B staff cannot send branch A's order to the kitchen" ((Get-Order $pendingA.Id $pendingA.Token).status -eq 'UPFRONT_PAYMENT')
+$r = Invoke-Http -Jar $b.OwnerJar -Method POST -Path '/billing/sendToKitchen' -Form @{ orderId = $pendingA.Id }
+Test-Check "owner B cannot send branch A's order to the kitchen" ((Get-Order $pendingA.Id $pendingA.Token).status -eq 'UPFRONT_PAYMENT')
+$r = Invoke-Http -Jar $b.StaffJar -Method POST -Path '/billing/finalize' -Form @{ orderId = $pendingA.Id; finalPrice = '0.01'; staffNote = 'x' }
+Test-Check "branch B staff cannot finalize branch A's order" ((Get-Order $pendingA.Id $pendingA.Token).status -eq 'UPFRONT_PAYMENT')
 
 foreach ($o in $o1, $o2, $o3, $o4) {
     $r = Invoke-Http -Jar $a.StaffJar -Method POST -Path '/billing/sendToKitchen' -Form @{ orderId = $o.Id }
@@ -437,6 +476,47 @@ $r = Invoke-Http -Jar $a.OwnerJar -Path '/manage/export'
 Test-Check 'owner dashboard export downloads' ($r.Code -eq 200 -and $r.Body.Length -gt 0) "$($r.Code) $($r.Type)"
 $r = Invoke-Http -Jar $a.OwnerJar -Path '/manage'
 Test-Check 'owner dashboard still renders with orders' ($r.Code -eq 200)
+
+# ---------------------------------------------------------------------------
+Write-Section "Organization B never sees organization A's sales"
+# ---------------------------------------------------------------------------
+# Paid / refunded branch A orders by now: o1 REFUNDED, o3 and o4 KITCHEN.
+$paidA = @($o1, $o3, $o4)
+
+$billingA = Invoke-Http -Jar $a.StaffJar -Path '/billing'
+Test-Check "branch A billing history shows branch A's paid orders" (Test-ShowsOrder $billingA.Body $paidA)
+$billingB = Invoke-Http -Jar $b.StaffJar -Path '/billing'
+Test-Check "branch B billing (pending and history) shows no branch A order" ($billingB.Code -eq 200 -and -not (Test-ShowsOrder $billingB.Body $orders))
+
+$r = Invoke-Http -Jar $b.StaffJar -Method POST -Path '/billing/refund' -Form @{ orderId = $o3.Id; staffNote = 'not yours' }
+Test-Check "branch B staff cannot refund branch A's order" ((Get-Order $o3.Id $o3.Token).status -eq 'KITCHEN')
+
+$r = Invoke-Http -Jar $a.StaffJar -Path '/billing/export'
+Test-Check "branch A billing export has branch A's orders" (Test-CsvHasOrder $r.Body $paidA)
+$r = Invoke-Http -Jar $b.StaffJar -Path '/billing/export'
+Test-Check "branch B billing export has no branch A order" ($r.Code -eq 200 -and -not (Test-CsvHasOrder $r.Body $orders)) "$($r.Code)"
+$r = Invoke-Http -Jar $b.OwnerJar -Path '/billing/export'
+Test-Check 'owner billing export is refused (owners use the dashboard export)' ($r.Code -eq 403) "$($r.Code)"
+
+$r = Invoke-Http -Jar $a.OwnerJar -Path '/manage/export'
+Test-Check "owner A dashboard export has branch A's orders" (Test-CsvHasOrder $r.Body $paidA)
+$r = Invoke-Http -Jar $b.OwnerJar -Path '/manage/export'
+Test-Check "owner B dashboard export has no branch A order" ($r.Code -eq 200 -and -not (Test-CsvHasOrder $r.Body $orders)) "$($r.Code)"
+$r = Invoke-Http -Jar $b.OwnerJar -Path "/manage/export?branchId=$($a.BranchId)"
+Test-Check "owner B cannot export branch A by id" ($r.Code -eq 403) "$($r.Code)"
+$r = Invoke-Http -Jar $b.StaffJar -Path '/manage/export'
+Test-Check "branch B staff dashboard export has no branch A order" ($r.Code -eq 200 -and -not (Test-CsvHasOrder $r.Body $orders)) "$($r.Code)"
+
+foreach ($p in '/manage', '/manage?period=weekly', '/manage?period=monthly') {
+    $dataA = Get-DashboardData (Invoke-Http -Jar $a.OwnerJar -Path $p).Body
+    Test-Check "owner A overview $p has branch A's sales" ($dataA -and @($dataA.chartData).Count -gt 0)
+    foreach ($jar in $b.OwnerJar, $b.StaffJar) {
+        $who = if ($jar -eq $b.OwnerJar) { 'owner B' } else { 'staff B' }
+        $page = Invoke-Http -Jar $jar -Path $p
+        $dataB = Get-DashboardData $page.Body
+        Test-Check "$who overview $p shows no sales (none of branch A's)" ($dataB -and @($dataB.chartData).Count -eq 0 -and @($dataB.bestCategoryData).Count -eq 0 -and $page.Body -match 'No sales (data )?yet') "$($page.Code)"
+    }
+}
 
 # ---------------------------------------------------------------------------
 Write-Section 'Sign out'

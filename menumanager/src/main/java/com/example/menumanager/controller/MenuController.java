@@ -114,7 +114,7 @@ public class MenuController {
         // save into their own branch; an owner may save into any branch of
         // their organization (the branch page sends its branchId).
         ManagerSession manager = managerAuthService.getSession(httpSession);
-        java.util.Set<Long> editable = editableBranchIds(manager);
+        java.util.Set<Long> editable = managedBranchIds(manager);
         Long targetBranch = manager == null ? null
                 : (manager.isOrganizationLevel() && editable.contains(menuItem.getBranchId()))
                         ? menuItem.getBranchId()
@@ -160,7 +160,7 @@ public class MenuController {
     @PostMapping("/staff/delete/{id}")
     public String deleteItem(@PathVariable Long id, HttpSession httpSession,
                              jakarta.servlet.http.HttpServletRequest request) {
-        java.util.Set<Long> editable = editableBranchIds(managerAuthService.getSession(httpSession));
+        java.util.Set<Long> editable = managedBranchIds(managerAuthService.getSession(httpSession));
         publicMenuRepo.findById(id)
                 .filter(item -> editable.contains(item.getBranchId()))
                 .ifPresent(publicMenuRepo::delete);
@@ -171,10 +171,11 @@ public class MenuController {
             java.util.Set.of("AVAILABLE", "PAUSED", "SOLD_OUT", "UNAVAILABLE");
 
     /**
-     * Branches whose menu this person may change: their own branch for
-     * branch staff, every branch of the organization for an owner.
+     * Branches this person manages (menu changes, sales reports, exports):
+     * their own branch for branch staff, every branch of the organization
+     * for an owner.
      */
-    private java.util.Set<Long> editableBranchIds(ManagerSession manager) {
+    private java.util.Set<Long> managedBranchIds(ManagerSession manager) {
         // HashSet on purpose: contains(null) must return false, not throw.
         java.util.Set<Long> ids = new java.util.HashSet<>();
         if (manager == null) return ids;
@@ -404,15 +405,19 @@ public class MenuController {
             return "redirect:/manage";
         }
         
+        // Billing only ever shows the signed-in branch's own orders.
+        Long branchId = manager != null ? manager.getBranchId() : null;
+        if (branchId != null) {
+            branchRepo.findById(branchId).ifPresent(b -> model.addAttribute("billingBranchName", b.getName()));
+        }
+
         // 1. Pending Payments (for the first tab)
-        List<Order> pendingOrders = orderService.getOrdersForBilling();
+        List<Order> pendingOrders = orderService.getOrdersForBilling(branchId);
         model.addAttribute("orders", pendingOrders);
 
         // 2. Today's History (for the second tab)
-        List<Order> historyOrders = orderRepo.findAll(Sort.by(Sort.Direction.DESC, "orderTime")).stream()
-                .filter(o -> o.getOrderTime().toLocalDate().equals(LocalDate.now()))
-                .filter(o -> List.of("KITCHEN", "COMPLETED", "REFUNDED").contains(o.getStatus()))
-                .toList();
+        List<Order> historyOrders = branchId == null ? List.of()
+                : orderService.getPaidOrderHistory(List.of(branchId), OrderService.DashboardPeriod.DAILY);
 
         // Items per order, loaded with the new explicit query.
         java.util.Map<Long, java.util.List<OrderItem>> orderItemsMap = new java.util.HashMap<>();
@@ -437,26 +442,43 @@ public class MenuController {
     }
 
     @PostMapping("/billing/refund")
-    public String processRefund(@RequestParam Long orderId, @RequestParam String staffNote) {
-        orderService.refundOrder(orderId, staffNote);
+    public String processRefund(@RequestParam Long orderId, @RequestParam String staffNote, HttpSession httpSession) {
+        if (isOwnBranchOrder(httpSession, orderId)) orderService.refundOrder(orderId, staffNote);
         // Redirect back to billing
         return "redirect:/billing";
     }
 
+    /**
+     * Billing actions are for branch staff, on orders of their own branch
+     * only. Unlike the kitchen, orders without a branch are refused: the
+     * billing page never lists them.
+     */
+    private boolean isOwnBranchOrder(HttpSession httpSession, Long orderId) {
+        ManagerSession manager = managerAuthService.getSession(httpSession);
+        if (manager == null || manager.isOrganizationLevel()) return false;
+        return orderService.orderBelongsToBranch(orderId, manager.getBranchId());
+    }
+
     @GetMapping("/billing/export")
-    public void exportDailyReport(HttpServletResponse response) throws Exception {
+    public void exportDailyReport(HttpServletResponse response, HttpSession httpSession) throws Exception {
+        ManagerSession manager = managerAuthService.getSession(httpSession);
+        if (manager == null || manager.isOrganizationLevel() || manager.getBranchId() == null) {
+            response.sendError(403, "Unauthorized");
+            return;
+        }
+        List<Order> historyOrders = orderService.getPaidOrderHistory(
+                List.of(manager.getBranchId()), OrderService.DashboardPeriod.DAILY);
+        writeOrdersCsv(response, "daily_sales_" + LocalDate.now(), historyOrders);
+    }
+
+    private void writeOrdersCsv(HttpServletResponse response, String filename, List<Order> orders) throws Exception {
         response.setContentType("text/csv");
-        response.setHeader("Content-Disposition", "attachment; filename=\"daily_sales_" + LocalDate.now() + ".csv\"");
+        response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + ".csv\"");
 
         PrintWriter writer = response.getWriter();
         writer.println("Order ID,Time,Status,Total Amount (RM),Items,Refund Reason");
 
-        List<Order> historyOrders = orderRepo.findAll(Sort.by(Sort.Direction.DESC, "orderTime")).stream()
-                .filter(o -> o.getOrderTime().toLocalDate().equals(LocalDate.now()))
-                .filter(o -> List.of("KITCHEN", "COMPLETED", "REFUNDED").contains(o.getStatus()))
-                .toList();
-
-        for (Order order : historyOrders) {
+        for (Order order : orders) {
             String itemsString = orderItemRepo.findByOrderId(order.getId()).stream()
                     .map(item -> (item.getQuantity() == null ? 0 : item.getQuantity()) + "x " + (item.getName() == null ? "" : item.getName()))
                     .collect(Collectors.joining(" | "));
@@ -480,55 +502,31 @@ public class MenuController {
             return;
         }
 
-        Long filterBranchId = null;
+        // Owners export their whole organization, or one of its branches;
+        // branch staff always export their own branch.
+        java.util.Set<Long> exportBranchIds = managedBranchIds(manager);
         String filenameSuffix = "revenue_report_" + LocalDate.now();
 
-        if (manager.isOrganizationLevel()) {
-            if (branchId != null) {
-                Branch branch = branchRepo.findById(branchId).orElse(null);
-                if (branch == null
-                        || branch.getOrganization() == null
-                        || !branch.getOrganization().getId().equals(manager.getOrganizationId())) {
-                    response.sendError(403, "Unauthorized");
-                    return;
-                }
-                filterBranchId = branchId;
-                filenameSuffix = "branch_" + branch.getName().replaceAll("[^a-zA-Z0-9_-]", "_") + "_" + LocalDate.now();
+        if (manager.isOrganizationLevel() && branchId != null) {
+            Branch branch = exportBranchIds.contains(branchId) ? branchRepo.findById(branchId).orElse(null) : null;
+            if (branch == null) {
+                response.sendError(403, "Unauthorized");
+                return;
             }
-        } else {
-            filterBranchId = manager.getBranchId();
+            exportBranchIds = java.util.Set.of(branchId);
+            filenameSuffix = "branch_" + branch.getName().replaceAll("[^a-zA-Z0-9_-]", "_") + "_" + LocalDate.now();
         }
 
-        response.setContentType("text/csv");
-        response.setHeader("Content-Disposition", "attachment; filename=\"" + filenameSuffix + ".csv\"");
-
-        PrintWriter writer = response.getWriter();
-        writer.println("Order ID,Time,Status,Total Amount (RM),Items,Refund Reason");
-
-        final Long exportBranchId = filterBranchId;
-        List<Order> historyOrders = orderRepo.findAll(Sort.by(Sort.Direction.DESC, "orderTime")).stream()
-                .filter(o -> o.getOrderTime().toLocalDate().equals(LocalDate.now()))
-                .filter(o -> List.of("KITCHEN", "COMPLETED", "REFUNDED").contains(o.getStatus()))
-                .filter(o -> exportBranchId == null || exportBranchId.equals(o.getBranchId()))
-                .toList();
-
-        for (Order order : historyOrders) {
-            String itemsString = orderItemRepo.findByOrderId(order.getId()).stream()
-                    .map(item -> (item.getQuantity() == null ? 0 : item.getQuantity()) + "x " + (item.getName() == null ? "" : item.getName()))
-                    .collect(Collectors.joining(" | "));
-            String note = order.getStaffNote() != null ? order.getStaffNote() : "";
-
-            writer.printf("%d,%s,%s,%.2f,\"%s\",\"%s\"\n",
-                    order.getId(), order.getOrderTime().toLocalTime().toString(),
-                    order.getStatus(), order.getTotalAmount(), itemsString, note);
-        }
+        writeOrdersCsv(response, filenameSuffix,
+                orderService.getPaidOrderHistory(exportBranchIds, OrderService.DashboardPeriod.DAILY));
     }
 
     @PostMapping("/billing/finalize")
-    public String finalizeOrder(@RequestParam Long orderId, 
+    public String finalizeOrder(@RequestParam Long orderId,
                                 @RequestParam Double finalPrice,
-                                @RequestParam String staffNote) {
-        orderService.finalizeOrder(orderId, finalPrice, staffNote);
+                                @RequestParam String staffNote,
+                                HttpSession httpSession) {
+        if (isOwnBranchOrder(httpSession, orderId)) orderService.finalizeOrder(orderId, finalPrice, staffNote);
         return "redirect:/billing";
     }
 
@@ -538,32 +536,28 @@ public class MenuController {
         OrderService.DashboardPeriod dashboardPeriod = OrderService.DashboardPeriod.fromParam(period);
 
         // ----------------------------------------------------------------
-        // IMPORTANT: The dashboard now reuses the SAME query path as the
-        // Billing & History page (getTodayBillingHistory + getDailyRevenue
-        // + getOrdersForBilling), so when the Billing page shows RM
-        // 15.00 across 3 COMPLETED orders, the dashboard charts show
-        // the same 3 orders. The previous implementation used
-        // getDashboardStats(...) which had a different filter chain
-        // and was silently returning empty even though the data was
-        // there.
+        // IMPORTANT: The dashboard reuses the SAME query as the Billing &
+        // History page (getPaidOrderHistory), so for "today" the charts
+        // show exactly the orders the Billing page shows. The previous
+        // implementation used getDashboardStats(...) which had a
+        // different filter chain and was silently returning empty even
+        // though the data was there.
+        //
+        // Scope: branch staff see their own branch; an owner sees every
+        // branch of their own organization, never another organization's.
         // ----------------------------------------------------------------
+        boolean branchLevel = manager != null && !manager.isOrganizationLevel();
+        Long filterBranchId = branchLevel ? manager.getBranchId() : null;
+        java.util.Set<Long> dashboardBranchIds = managedBranchIds(manager);
+        String label = branchLevel ? "this branch only" : "all branches";
 
-        // Build the branch / organization filter (same as billing)
-        Long filterBranchId = (manager != null && !manager.isOrganizationLevel())
-                ? manager.getBranchId() : null;
-        String label = (manager != null && !manager.isOrganizationLevel())
-                ? "this branch only" : "all branches";
+        // 1) Fetch the orders the way the Billing page does, for the
+        //    chosen period (today, this week or this month).
+        List<Order> historyOrders = orderService.getPaidOrderHistory(dashboardBranchIds, dashboardPeriod);
 
-        // 1) Fetch the orders the way the Billing page already does it
-        //    (known-working: this is the same call the /billing page uses).
-        List<Order> historyOrders = orderService.getTodayBillingHistory(filterBranchId);
-
-        // 2) Compute revenue, just like the Billing page does.
-        double totalRevenue = orderService.sumRevenueExcludingRefunds(historyOrders);
-
-        // 3) Build the three datasets Chart.js needs.
+        // 2) Build the three datasets Chart.js needs.
         OrderService.DashboardStats stats = orderService.buildDashboardStatsFromOrders(
-                historyOrders, filterBranchId, null);
+                historyOrders, filterBranchId, branchLevel ? null : List.copyOf(dashboardBranchIds));
 
         // 4) Serialize as one clean JSON string for the inline <script>.
         String dashboardJson = buildDashboardJson(stats);
@@ -709,7 +703,7 @@ public class MenuController {
         if (!MENU_STATUSES.contains(status)) {
             return redirectBack(request);
         }
-        java.util.Set<Long> editable = editableBranchIds(managerAuthService.getSession(httpSession));
+        java.util.Set<Long> editable = managedBranchIds(managerAuthService.getSession(httpSession));
         publicMenuRepo.findById(id)
                 .filter(item -> editable.contains(item.getBranchId()))
                 .ifPresent(item -> {
@@ -843,8 +837,8 @@ public class MenuController {
 
     // --- NEW: Staff route to push order from Billing to Kitchen ---
     @PostMapping("/billing/sendToKitchen")
-    public String sendToKitchen(@RequestParam Long orderId) {
-        orderService.updateOrderStatus(orderId, "KITCHEN");
+    public String sendToKitchen(@RequestParam Long orderId, HttpSession httpSession) {
+        if (isOwnBranchOrder(httpSession, orderId)) orderService.updateOrderStatus(orderId, "KITCHEN");
         return "redirect:/billing";
     }
 }
