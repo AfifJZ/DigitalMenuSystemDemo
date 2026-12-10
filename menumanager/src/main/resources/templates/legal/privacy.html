@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy policy</title>
+    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <link rel="stylesheet" href="/css/pages/legal.css">
+</head>
+<body class="legal-page">
+    <div th:replace="~{fragments/legal :: header}"></div>
+
+    <main class="container my-4 my-lg-5">
+        <article class="legal-content">
+            <h1>Privacy policy</h1>
+            <p class="legal-meta">Last updated: <span th:text="${lastUpdated}">date</span></p>
+
+            <p>
+                This policy explains what personal data this digital menu collects, why, and what you can do about it.
+                We follow the Personal Data Protection Act 2010 (Malaysia).
+            </p>
+
+            <div th:replace="~{fragments/legal :: operator}"></div>
+
+            <h2>If you order as a customer</h2>
+            <p>You do not need an account to order, and we do not ask for your name, phone number or email.</p>
+            <table class="table table-sm">
+                <caption class="visually-hidden">Customer data we keep</caption>
+                <thead><tr><th scope="col">Data</th><th scope="col">Why</th></tr></thead>
+                <tbody>
+                    <tr><td>Items, quantities, prices, table number, order time</td><td>To prepare and serve your order, and for our accounts</td></tr>
+                    <tr><td>Special instructions and refund reasons you type</td><td>To pass your requests to the kitchen and staff</td></tr>
+                    <tr><td>Payment reference from Stripe (not your card number)</td><td>To confirm payment and to issue refunds</td></tr>
+                    <tr><td>Order number and a private access code, stored on your device</td><td>So you can reopen your order status page</td></tr>
+                </tbody>
+            </table>
+            <p>Please do not type personal details, such as your phone number, into special instructions.</p>
+
+            <h2>If you use the staff portal</h2>
+            <ul>
+                <li>Organization name, branch names, branch location and table count.</li>
+                <li>Account email address, used to verify the account and reset passwords.</li>
+                <li>Passwords, stored only as a one-way hash.</li>
+                <li>Payout bank name and account number, if the owner enters them, so customers paying by transfer know where to pay.</li>
+            </ul>
+
+            <h2>Who we share data with</h2>
+            <ul>
+                <li><strong>Stripe</strong> processes card and FPX payments. Stripe receives your payment details directly. See Stripe's privacy policy at stripe.com/privacy.</li>
+                <li><strong>Email delivery provider</strong> (Mailgun or SendGrid, depending on setup) sends verification and password reset emails to staff.</li>
+                <li><strong>Hosting provider</strong> stores the database and runs the application.</li>
+                <li><strong>jsDelivr</strong> delivers the open source Bootstrap style and icon files. Your browser connects to it to download them, which shares your IP address with jsDelivr.</li>
+            </ul>
+            <p>We do not sell personal data. We do not use advertising, analytics or tracking tools.</p>
+
+            <h2>How long we keep data</h2>
+            <p>
+                Order records are kept for as long as the business needs them for accounting and tax purposes.
+                Staff account data is kept while the account is active. Data stored on your device stays there until
+                you clear your browser storage.
+            </p>
+
+            <h2>Your rights</h2>
+            <p>
+                You can ask to see the personal data we hold about you, ask us to correct it, or withdraw consent where we
+                rely on it. Contact us using the details above. We will reply within 21 days, as required by the Personal
+                Data Protection Act 2010.
+            </p>
+
+            <h2>Security</h2>
+            <p>
+                Order status pages need a private access code. Staff pages need a password. Passwords are hashed.
+                No method of storage or transfer is completely secure, so we cannot guarantee absolute security.
+            </p>
+
+            <h2>Changes</h2>
+            <p>We will update the date at the top when this policy changes.</p>
+
+            <div th:replace="~{fragments/legal :: related}"></div>
+        </article>
+    </main>
+    <div th:replace="~{fragments/site :: storageNotice}"></div>
+    <script src="/js/shared/storage-notice.js"></script>
+</body>
+</html>

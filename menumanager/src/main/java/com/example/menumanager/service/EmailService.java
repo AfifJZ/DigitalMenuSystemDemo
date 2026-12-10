@@ -25,7 +25,7 @@ public class EmailService {
     @Value("${mailgun.api-key:${MAIL_PASSWORD:}}")
     private String mailgunApiKey;
 
-    @Value("${mailgun.domain:sandbox269e1414295f4ff6aaf977fb5417036e.mailgun.org}")
+    @Value("${mailgun.domain:}")
     private String mailgunDomain;
 
     @Value("${mailgun.api-base-url:https://api.mailgun.net}")

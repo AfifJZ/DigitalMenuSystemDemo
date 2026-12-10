@@ -3,14 +3,16 @@ package com.example.menumanager.config;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ui.Model;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 /**
- * Catches any unhandled exception in the web layer and returns a proper
- * error page (HTML for browser requests, JSON for API requests) instead
- * of the bare Whitelabel 500 page. The actual exception + stack trace is
- * still logged so the cause is visible in the application logs.
+ * Catches any unhandled exception in the web layer and returns a friendly
+ * error page instead of the bare Whitelabel page. The full exception and
+ * stack trace are still logged so the cause is visible in the logs.
  */
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -18,19 +20,24 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(Exception.class)
-    public Object handleAnyException(Exception ex, Model model) {
-        // Always log the full stack trace so we can still see what went
-        // wrong even though the user gets a friendly page.
-        log.error("Unhandled exception while rendering a page", ex);
+    public Object handleAnyException(Exception ex, Model model, HttpServletResponse response) {
+        // Spring's own web errors (404 not found, 405 wrong method, 400 bad
+        // request...) keep their real HTTP status; everything else is a 500.
+        int status = ex instanceof ErrorResponse errorResponse
+                ? errorResponse.getStatusCode().value()
+                : 500;
+        if (status >= 500) {
+            log.error("Unhandled exception while rendering a page", ex);
+        } else {
+            log.debug("Request failed with status {}: {}", status, ex.getMessage());
+        }
+        response.setStatus(status);
 
-        // Show enough info on the error page that the user can read
-        // the actual cause (exception class + message) without opening
-        // the log. Path is the request URI, so it's easy to map back
-        // to which controller / template blew up.
-        model.addAttribute("status", 500);
-        model.addAttribute("error", "Internal Server Error");
-        model.addAttribute("exception", ex.getClass().getName());
-        model.addAttribute("message", ex.getMessage() == null ? "(no message)" : ex.getMessage());
+        // The page shown to the visitor never includes the exception class
+        // or message: those can leak internals (SQL, file paths). The log
+        // line above has everything needed to debug.
+        model.addAttribute("status", status);
+        model.addAttribute("error", status >= 500 ? "Internal Server Error" : "Request error");
         return "error";
     }
 }

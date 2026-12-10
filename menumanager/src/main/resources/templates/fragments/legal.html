@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!-- Header shared by the legal pages. -->
+    <header th:fragment="header" class="customer-header">
+        <div class="container py-3 d-flex justify-content-between align-items-center">
+            <p class="brand-name" th:text="${operatorName != null} ? ${operatorName} : 'Digital Menu'">Digital Menu</p>
+        </div>
+    </header>
+
+    <!-- Who runs this service. Values come from app.legal.* settings. -->
+    <section th:fragment="operator" aria-labelledby="operator-h">
+        <h2 id="operator-h">Who we are</h2>
+        <div th:if="${operatorName == null}" class="notice notice-warn" role="note">
+            The business details for this site have not been set up yet. The site owner must set
+            LEGAL_OPERATOR_NAME, LEGAL_ADDRESS and LEGAL_CONTACT_EMAIL before taking real orders.
+        </div>
+        <p th:if="${operatorName != null}">
+            This service is run by <strong th:text="${operatorName}">Business</strong><span th:if="${registrationNumber != null}"> (registration no. <span th:text="${registrationNumber}">0</span>)</span><span th:if="${operatorAddress != null}">, <span th:text="${operatorAddress}">address</span></span>.
+        </p>
+        <ul>
+            <li th:if="${contactEmail != null}">Email: <a th:href="'mailto:' + ${contactEmail}" th:text="${contactEmail}">email</a></li>
+            <li th:if="${contactPhone != null}">Phone: <a th:href="'tel:' + ${contactPhone}" th:text="${contactPhone}">phone</a></li>
+            <li>In person: speak to the staff at the branch where you ordered.</li>
+        </ul>
+    </section>
+
+    <nav th:fragment="related" aria-label="Other policies" class="mt-5">
+        <ul class="site-footer-links">
+            <li><a href="/terms" th:attr="aria-current=${page == 'terms'} ? 'page' : null">Terms</a></li>
+            <li><a href="/privacy" th:attr="aria-current=${page == 'privacy'} ? 'page' : null">Privacy</a></li>
+            <li><a href="/refunds" th:attr="aria-current=${page == 'refunds'} ? 'page' : null">Refunds</a></li>
+            <li><a href="/cookies" th:attr="aria-current=${page == 'cookies'} ? 'page' : null">Cookies</a></li>
+        </ul>
+    </nav>
+</body>
+</html>

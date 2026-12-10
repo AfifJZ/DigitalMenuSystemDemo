@@ -43,6 +43,9 @@ public class MenuController {
     @Autowired private PublicMenuRepository publicMenuRepo;
     @Autowired private OrderRepository orderRepo;
     @Autowired private OrderItemRepository orderItemRepo;
+
+    @org.springframework.beans.factory.annotation.Value("${app.payment.stripe-min-amount-myr:2.00}")
+    private double onlineMinAmountMyr;
     @Autowired private BranchRepository branchRepo;
     @Autowired private OrganizationRepository organizationRepo;
     @Autowired private OrderService orderService;
@@ -201,10 +204,11 @@ public class MenuController {
         if (!requiresBranchScan) {
             try {
                 branchRepo.findById(branch).ifPresent(b -> {
-                    // Allow table 1 even when tableCount is 0 (setup not
-                    // fully complete) so the customer is never locked out.
-                    int effectiveMax = Math.max(b.getTableCount(), table);
-                    if (table >= 1 && table <= effectiveMax) {
+                    // Table 0 is the counter QR. Same rule as order creation
+                    // (OrderService), so a customer never sees a menu they
+                    // cannot order from.
+                    boolean inRange = b.isSetupComplete() && table >= 0 && table <= b.getTableCount();
+                    if (inRange) {
                         model.addAttribute("branchId", b.getId());
                         model.addAttribute("branchName", b.getName());
                         model.addAttribute("tableNumber", table);
@@ -218,11 +222,13 @@ public class MenuController {
         // 4) Queue badge — best effort, never fails the page.
         long queueCount = 0L;
         try {
-            queueCount = orderRepo.countByStatus("KITCHEN");
+            queueCount = getQueueCount(requiresBranchScan ? null : branch);
         } catch (Exception ignored) {
             // If the orders table is broken, just show 0.
         }
         model.addAttribute("queueCount", queueCount);
+        model.addAttribute("onlineMinAmount", onlineMinAmountMyr);
+        model.addAttribute("payWithinMinutes", OrderService.COUNTER_PAY_WINDOW_MINUTES);
 
         return "customer";
     }
@@ -361,35 +367,54 @@ public class MenuController {
         return "kitchen";
     }
 
-    @GetMapping("/kitchen/complete/{id}")
-    public String kitchenComplete(@PathVariable Long id) {
-        // Changed from "PAYMENT" to "COMPLETED"
-        orderService.updateOrderStatus(id, "COMPLETED"); 
+    @PostMapping("/kitchen/prepare/{id}")
+    public String kitchenStartPreparing(@PathVariable Long id, HttpSession httpSession) {
+        if (canActOnOrder(httpSession, id)) orderService.startPreparing(id);
         return "redirect:/kitchen";
     }
 
-    @GetMapping("/kitchen/cancel/{id}")
-    public String kitchenCancel(@PathVariable Long id) {
-        orderService.updateOrderStatus(id, "CANCELLED");
+    @PostMapping("/kitchen/complete/{id}")
+    public String kitchenComplete(@PathVariable Long id, HttpSession httpSession) {
+        if (canActOnOrder(httpSession, id)) orderService.markReady(id);
         return "redirect:/kitchen";
     }
 
-    @GetMapping("/kitchen/dismiss/{id}")
-    public String kitchenDismiss(@PathVariable Long id) {
-        orderService.updateOrderStatus(id, "ARCHIVED");
+    @PostMapping("/kitchen/cancel/{id}")
+    public String kitchenCancel(@PathVariable Long id, HttpSession httpSession) {
+        if (canActOnOrder(httpSession, id)) orderService.cancelFromKitchen(id);
         return "redirect:/kitchen";
     }
 
-    @GetMapping("/kitchen/refund/approve/{id}")
-    public String approveRefund(@PathVariable Long id) {
-        orderService.refundOrder(id, null);
+    @PostMapping("/kitchen/dismiss/{id}")
+    public String kitchenDismiss(@PathVariable Long id, HttpSession httpSession) {
+        if (canActOnOrder(httpSession, id)) orderService.dismissCancelled(id);
         return "redirect:/kitchen";
     }
 
-    @GetMapping("/kitchen/refund/deny/{id}")
-    public String denyRefund(@PathVariable Long id) {
-        orderService.updateOrderStatus(id, "KITCHEN");
+    @PostMapping("/kitchen/refund/approve/{id}")
+    public String approveRefund(@PathVariable Long id, HttpSession httpSession) {
+        if (canActOnOrder(httpSession, id)) orderService.approveRefund(id);
         return "redirect:/kitchen";
+    }
+
+    @PostMapping("/kitchen/refund/deny/{id}")
+    public String denyRefund(@PathVariable Long id, HttpSession httpSession) {
+        if (canActOnOrder(httpSession, id)) orderService.denyRefund(id);
+        return "redirect:/kitchen";
+    }
+
+    /**
+     * Branch staff may only change orders of their own branch. Orders with
+     * no branch (created before branch tracking) stay open to all staff,
+     * matching what the kitchen page already shows them.
+     */
+    private boolean canActOnOrder(HttpSession httpSession, Long orderId) {
+        ManagerSession manager = managerAuthService.getSession(httpSession);
+        if (manager == null || manager.isOrganizationLevel()) return false;
+        if (manager.getBranchId() == null) return true;
+        return orderRepo.findById(orderId)
+                .map(o -> o.getBranchId() == null || manager.getBranchId().equals(o.getBranchId()))
+                .orElse(false);
     }
 
     // --- BILLING & MANAGEMENT ROUTES ---
@@ -714,102 +739,124 @@ public class MenuController {
     // --- NEW: Route to check how many orders are in the queue ---
     @GetMapping("/api/queue-count")
     @ResponseBody
-    public long getQueueCount() {
-        // Fetch all orders and count the ones that aren't finished yet
-        return orderRepo.findAll().stream()
-                .filter(o -> "KITCHEN".equals(o.getStatus()) || "UPFRONT_PAYMENT".equals(o.getStatus()))
+    public long getQueueCount(@RequestParam(required = false) Long branchId) {
+        // Orders the kitchen still has to make. Scoped to one branch when
+        // the customer page passes its branch, so diners see their own queue.
+        return orderRepo.findByStatus("KITCHEN", Sort.unsorted()).stream()
+                .filter(o -> branchId == null || branchId.equals(o.getBranchId()))
                 .count();
     }
     // --- UPDATED: Catch Payment Method and set to UPFRONT_PAYMENT ---
     @PostMapping("/api/order")
     @ResponseBody
-    public Map<String, Object> receiveCustomerOrder(
+    public org.springframework.http.ResponseEntity<Map<String, Object>> receiveCustomerOrder(
             @RequestBody List<Map<String, Object>> cartItems,
             @RequestParam(defaultValue = "COUNTER") String paymentMethod,
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) Integer tableNumber
     ) {
-        var tableContext = resolveTableContext(branchId, tableNumber);
-        if (tableContext.error() != null) {
-            return Map.of("ok", false, "error", tableContext.error());
+        if (!"COUNTER".equals(paymentMethod)) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(Map.of("ok", false, "error", "Use the card or online banking checkout for online payments."));
+        }
+        Order newOrder;
+        try {
+            newOrder = orderService.createOrderFromCart(cartItems, paymentMethod, branchId, tableNumber);
+        } catch (IllegalArgumentException e) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(Map.of("ok", false, "error", e.getMessage()));
         }
 
-        Order newOrder = orderService.createOrderFromCart(
-                cartItems, paymentMethod, tableContext.branchId(), tableContext.tableNumber());
-        
         Map<String, Object> response = new java.util.LinkedHashMap<>();
         response.put("ok", true);
         response.put("orderId", newOrder.getId());
+        response.put("token", newOrder.getAccessToken());
+        response.put("trackUrl", trackUrl(newOrder));
         response.put("status", newOrder.getStatus());
-        if (newOrder.getTableNumber() != null) {
-            response.put("tableNumber", newOrder.getTableNumber());
+        return org.springframework.http.ResponseEntity.ok(response);
+    }
+
+    /** Customer-facing order status page. Data is loaded by /js/order-status.js. */
+    @GetMapping("/order/{id}")
+    public String orderStatusPage(@PathVariable Long id, @RequestParam(name = "t", required = false) String token, Model model) {
+        Order order = orderService.findTrackedOrder(id, token).orElse(null);
+        model.addAttribute("found", order != null);
+        model.addAttribute("orderId", id);
+        model.addAttribute("token", token == null ? "" : token);
+        if (order != null && order.getBranchId() != null) {
+            branchRepo.findById(order.getBranchId()).ifPresent(b -> {
+                model.addAttribute("branchName", b.getName());
+                model.addAttribute("menuUrl", "/customer?branch=" + b.getId()
+                        + (order.getTableNumber() != null ? "&table=" + order.getTableNumber() : ""));
+            });
         }
-        return response;
+        return "order-status";
     }
 
     @GetMapping("/api/order/{id}")
     @ResponseBody
-    public Map<String, Object> getOrder(@PathVariable Long id) {
-        return orderRepo.findById(id)
-                .map(order -> {
-                    Map<String, Object> out = new java.util.LinkedHashMap<>();
-                    out.put("ok", true);
-                    out.put("id", order.getId());
-                    out.put("status", order.getStatus());
-                    out.put("orderTime", order.getOrderTime() == null ? "" : order.getOrderTime().toString());
-                    out.put("totalAmount", order.getTotalAmount() == null ? 0.0 : order.getTotalAmount());
-                    out.put("staffNote", order.getStaffNote() == null ? "" : order.getStaffNote());
-                    out.put("tableNumber", order.getTableNumber());
-                    out.put("branchId", order.getBranchId());
-                    out.put("items", orderItemRepo.findByOrderId(order.getId()).stream().map(this::toItemMap).toList());
-                    return out;
-                })
-                .orElseGet(() -> Map.<String, Object>of("ok", false, "error", "Order not found"));
+    public org.springframework.http.ResponseEntity<Map<String, Object>> getOrder(
+            @PathVariable Long id, @RequestParam(name = "t", required = false) String token) {
+        return orderService.findTrackedOrder(id, token)
+                .map(order -> org.springframework.http.ResponseEntity.ok(toTrackingMap(order)))
+                .orElseGet(() -> org.springframework.http.ResponseEntity.status(404)
+                        .body(Map.<String, Object>of("ok", false, "error", "Order not found")));
     }
 
     @PostMapping("/api/order/{id}/refund-request")
     @ResponseBody
-    public Map<String, Object> requestRefund(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        String reason = body.get("reason") == null ? "" : body.get("reason").toString().trim();
-        if (reason.isBlank()) reason = "Customer requested refund";
+    public org.springframework.http.ResponseEntity<Map<String, Object>> requestRefund(
+            @PathVariable Long id,
+            @RequestParam(name = "t", required = false) String token,
+            @RequestBody(required = false) Map<String, Object> body) {
+        Order order = orderService.findTrackedOrder(id, token).orElse(null);
+        if (order == null) {
+            return org.springframework.http.ResponseEntity.status(404)
+                    .body(Map.of("ok", false, "error", "Order not found"));
+        }
+        String reason = body == null || body.get("reason") == null ? "" : body.get("reason").toString();
+        if (!orderService.requestRefund(order, reason)) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(Map.of("ok", false, "error", "Refunds can only be requested for paid orders."));
+        }
+        return org.springframework.http.ResponseEntity.ok(Map.of("ok", true));
+    }
 
-        final String finalReason = reason;
-        return orderRepo.findById(id).map(order -> {
-            order.setStatus("REFUND_REQUESTED");
-            order.setStaffNote(finalReason);
-            orderRepo.save(order);
-            return Map.<String, Object>of("ok", true);
-        }).orElseGet(() -> Map.<String, Object>of("ok", false, "error", "Order not found"));
+    private static String trackUrl(Order order) {
+        return "/order/" + order.getId() + "?t=" + order.getAccessToken();
+    }
+
+    private Map<String, Object> toTrackingMap(Order order) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("id", order.getId());
+        out.put("status", order.getStatus());
+        out.put("preparing", order.getPreparingAt() != null);
+        out.put("ordersAhead", orderService.ordersAheadInKitchen(order));
+        out.put("payWithinMinutes", OrderService.COUNTER_PAY_WINDOW_MINUTES);
+        long secondsLeftToPay = 0;
+        if ("UPFRONT_PAYMENT".equals(order.getStatus()) && order.getOrderTime() != null) {
+            java.time.LocalDateTime deadline = order.getOrderTime().plusMinutes(OrderService.COUNTER_PAY_WINDOW_MINUTES);
+            secondsLeftToPay = Math.max(0, java.time.Duration.between(java.time.LocalDateTime.now(), deadline).getSeconds());
+        }
+        out.put("secondsLeftToPay", secondsLeftToPay);
+        out.put("orderTime", order.getOrderTime() == null ? "" : order.getOrderTime().toString());
+        out.put("paidAt", order.getPaidAt() == null ? "" : order.getPaidAt().toString());
+        out.put("preparingAt", order.getPreparingAt() == null ? "" : order.getPreparingAt().toString());
+        out.put("completedAt", order.getCompletedAt() == null ? "" : order.getCompletedAt().toString());
+        out.put("totalAmount", order.getTotalAmount() == null ? 0.0 : order.getTotalAmount());
+        out.put("tableNumber", order.getTableNumber());
+        out.put("items", orderItemRepo.findByOrderId(order.getId()).stream().map(this::toItemMap).toList());
+        return out;
     }
 
     private Map<String, Object> toItemMap(OrderItem item) {
-        return Map.of(
-                "name", item.getName(),
-                "quantity", item.getQuantity(),
-                "note", item.getNote()
-        );
-    }
-
-    private record TableContext(Long branchId, Integer tableNumber, String error) {}
-
-    private TableContext resolveTableContext(Long branchId, Integer tableNumber) {
-        if (branchId == null && tableNumber == null) {
-            return new TableContext(null, null, null);
-        }
-        if (branchId == null || tableNumber == null) {
-            return new TableContext(null, null, "Invalid table scan. Please scan the QR code again.");
-        }
-        Branch branch = branchRepo.findById(branchId).orElse(null);
-        if (branch == null) {
-            return new TableContext(null, null, "Invalid branch.");
-        }
-        // Allow table numbers beyond tableCount when setup is not yet
-        // complete (tableCount may still be 0).  Once setup is done the
-        // guard enforces the configured maximum.
-        if (branch.isSetupComplete() && (tableNumber < 1 || tableNumber > branch.getTableCount())) {
-            return new TableContext(null, null, "Invalid table number.");
-        }
-        return new TableContext(branchId, tableNumber, null);
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("name", item.getName() == null ? "" : item.getName());
+        out.put("quantity", item.getQuantity());
+        out.put("price", item.getPrice() == null ? 0.0 : item.getPrice());
+        out.put("note", item.getNote() == null ? "" : item.getNote());
+        return out;
     }
 
     // --- NEW: Staff route to push order from Billing to Kitchen ---

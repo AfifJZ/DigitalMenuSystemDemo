@@ -1,0 +1,114 @@
+/* ==========================================================================
+   pages/order-status.css
+   Customer preparation screen (/order/{id}).
+     mobile   full-width card
+     tablet   centred card, larger type
+     desktop  two columns: status on the left, items on the right
+   ========================================================================== */
+
+.order-shell { max-width: 560px; margin: 0 auto; }
+
+.status-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+}
+
+.status-hero { text-align: center; padding: 4px 0 20px; }
+.status-hero .status-title { font-size: 1.35rem; font-weight: 800; margin: 12px 0 4px; }
+.status-hero .status-sub { color: var(--muted); margin: 0; }
+.order-number {
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    font-size: 2rem;
+    color: var(--brand);
+    line-height: 1;
+}
+
+/* Loading indicator: a ring that turns while the kitchen works. */
+.prep-indicator {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto;
+    position: relative;
+    display: grid;
+    place-items: center;
+}
+.prep-indicator::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 6px solid var(--brand-soft);
+    border-top-color: var(--brand);
+    animation: prep-spin 1.4s linear infinite;
+}
+.prep-indicator i { font-size: 1.9rem; color: var(--brand); }
+.prep-indicator.is-done::before { animation: none; border-color: var(--ok); }
+.prep-indicator.is-done i { color: var(--ok); }
+.prep-indicator.is-stopped::before { animation: none; border-color: var(--line); }
+.prep-indicator.is-stopped i { color: var(--muted); }
+@keyframes prep-spin { to { transform: rotate(360deg); } }
+
+/* Four-step progress bar */
+.progress-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 20px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+.progress-steps[hidden] { display: none; }
+.progress-steps li {
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-align: center;
+}
+.progress-steps li::before {
+    content: "";
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line);
+    margin-bottom: 6px;
+}
+.progress-steps li.is-done { color: var(--ink); }
+.progress-steps li.is-done::before { background: var(--brand); }
+.progress-steps li.is-current { color: var(--brand); font-weight: 700; }
+.progress-steps li.is-current::before { background: var(--brand); opacity: 0.55; }
+
+/* Item list */
+.order-lines { list-style: none; padding: 0; margin: 0; }
+.order-lines li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+.order-lines li:last-child { border-bottom: 0; }
+.order-lines .line-note { color: var(--muted); font-size: 0.85rem; }
+
+/* Tablet */
+@media (min-width: 576px) {
+    .status-card { padding: 28px; }
+    .status-hero .status-title { font-size: 1.6rem; }
+    .order-number { font-size: 2.5rem; }
+    .progress-steps li { font-size: 0.85rem; }
+}
+
+/* Desktop: status and items side by side */
+@media (min-width: 992px) {
+    .order-shell { max-width: 980px; }
+    .status-card {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 40px;
+        padding: 36px 40px;
+    }
+    .status-col-main { border-right: 1px solid var(--line); padding-right: 40px; }
+    .prep-indicator { width: 96px; height: 96px; }
+    .prep-indicator i { font-size: 2.2rem; }
+}

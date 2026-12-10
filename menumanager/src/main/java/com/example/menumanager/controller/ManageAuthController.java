@@ -34,9 +34,15 @@ public class ManageAuthController {
             @RequestParam String email,
             @RequestParam String password,
             @RequestParam String confirmPassword,
+            @RequestParam(required = false) String acceptTerms,
             HttpSession httpSession,
             RedirectAttributes redirectAttributes
     ) {
+        if (acceptTerms == null) {
+            redirectAttributes.addFlashAttribute("error", "Please accept the Terms and Privacy policy to register.");
+            redirectAttributes.addFlashAttribute("activeTab", "register");
+            return "redirect:/manage/login";
+        }
         if (!password.equals(confirmPassword)) {
             redirectAttributes.addFlashAttribute("error", "Passwords do not match.");
             redirectAttributes.addFlashAttribute("activeTab", "register");

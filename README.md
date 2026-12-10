@@ -32,8 +32,44 @@ The app starts at http://localhost:8080
 
 ### 4. Access the App
 - **Customer menu:** http://localhost:8080/customer
-- **Staff login:** http://localhost:8080/manage-login
-- **QR code generator:** http://localhost:8080/manage-qr
+- **Customer menu for a table:** http://localhost:8080/customer?branch=1&table=3 (table 0 is the counter QR)
+- **Order status (preparation screen):** opened automatically after ordering, at `/order/{id}?t={token}`
+- **Staff login:** http://localhost:8080/manage/login
+- **Legal pages:** `/terms`, `/privacy`, `/refunds`, `/cookies`
+
+### 5. Set your business details
+The legal pages show a warning until these are set (in `.env` or your host's variables):
+
+```
+LEGAL_OPERATOR_NAME=Your Business Sdn Bhd
+LEGAL_REGISTRATION_NUMBER=
+LEGAL_ADDRESS=
+LEGAL_CONTACT_EMAIL=
+LEGAL_CONTACT_PHONE=
+LEGAL_LAST_UPDATED=11 December 2026
+```
+
+The policy texts are a starting point written for Malaysia (PDPA 2010, Consumer Protection Act 1999).
+Have them reviewed for your business before going live.
+
+---
+
+## Customer order flow
+
+1. Customer scans the table QR code and adds dishes (search, categories, notes).
+2. They choose **Pay at the counter**, **Card** or **FPX**.
+3. They land on the order status screen, which updates every 5 seconds:
+   Placed, Paid, Preparing, Ready, with the number of orders ahead in the kitchen
+   and a countdown for counter payment.
+4. Kitchen staff press **Start preparing**, then **Mark ready** on `/kitchen`.
+
+Layouts: phones get a compact list with a bottom basket bar, tablets a two-column
+card grid, desktops a card grid with the order panel fixed on the right.
+
+Security notes:
+- Prices and item names are always read from the database; the browser only sends item ids and quantities.
+- Each order gets a random access token. The status page and refund request need it, so order numbers cannot be guessed.
+- Kitchen actions are POST requests and are limited to the staff member's own branch.
 
 ---
 
@@ -125,7 +161,15 @@ menumanager/
 |   |   |   |-- util/         # Password utility
 |   |   |-- resources/
 |   |       |-- application.properties  # Config (uses env vars)
-|   |       |-- static/                 # CSS, JS
+|   |       |-- static/
+|   |       |   |-- css/base/            # design tokens, shared components
+|   |       |   |-- css/layout/          # header, footer, cookie notice
+|   |       |   |-- css/pages/           # one file per area: menu, order-status, auth, legal, qr
+|   |       |   |-- js/customer/         # menu page ES modules (cart, checkout, search...)
+|   |       |   |-- js/order/            # order status screen ES modules
+|   |       |   |-- js/shared/           # helpers used by both
+|   |       |   |-- js/admin/, js/auth/  # staff pages
+|   |       |   |-- img/, favicon.svg
 |   |       |-- templates/             # Thymeleaf HTML templates
 |   |-- test/
 .env.example                   # Template for local dev env vars

@@ -1,0 +1,11 @@
+/* ==========================================================================
+   pages/qr.css
+   Printable QR code sheet (/manage/qr).
+   ========================================================================== */
+
+.qr-card img { width: 180px; height: 180px; }
+
+@media print {
+    .no-print { display: none !important; }
+    .qr-card { break-inside: avoid; page-break-inside: avoid; }
+}

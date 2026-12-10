@@ -1,8 +1,8 @@
 /* ==========================================================================
    /chef
-   Auto-refreshing chef display page — polls the server every 15 seconds
+   Auto-refreshing chef display page. Polls the server every 15 seconds
    and replaces the orders container so the chef always sees the latest
-   kitchen orders. No buttons, no actions — just display.
+   kitchen orders. No buttons or actions, display only.
    ========================================================================== */
 (function () {
     var ordersContainer = document.getElementById('ordersContainer');

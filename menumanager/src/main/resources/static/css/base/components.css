@@ -1,0 +1,117 @@
+/* ==========================================================================
+   base/components.css
+   Small reusable pieces: focus ring, skip link, buttons, badges, notices,
+   quantity stepper. Loaded on every page.
+   ========================================================================== */
+
+/* Clear keyboard focus everywhere, not only on Bootstrap form controls. */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+.btn:focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.visually-hidden-focusable:focus {
+    position: fixed !important;
+    top: 8px;
+    left: 8px;
+    z-index: 2000;
+    background: var(--surface);
+    padding: 8px 12px;
+    border: 2px solid var(--brand);
+    border-radius: var(--radius);
+}
+
+/* Buttons and badges: squared corners, never pill shaped. */
+.btn { border-radius: var(--radius); font-weight: 600; }
+.badge { border-radius: 4px; }
+
+.btn-brand {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--brand);
+    --bs-btn-border-color: var(--brand);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #162a21;
+    --bs-btn-hover-border-color: #162a21;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #10201a;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: #6c7a72;
+    --bs-btn-disabled-border-color: #6c7a72;
+}
+
+.btn-outline-brand {
+    --bs-btn-color: var(--brand);
+    --bs-btn-border-color: var(--brand);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--brand);
+    --bs-btn-hover-border-color: var(--brand);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #162a21;
+    --bs-btn-disabled-color: var(--muted);
+    --bs-btn-disabled-border-color: var(--line);
+}
+
+/* Touch targets: at least 44px tall on phones and tablets. */
+@media (max-width: 991.98px) {
+    .btn:not(.btn-sm) { min-height: 44px; }
+}
+
+.notice {
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    font-size: 0.95rem;
+}
+.notice-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.notice-info { background: var(--brand-soft); color: var(--brand); }
+.notice-bad  { background: var(--accent-soft); color: #7a2d17; }
+.notice-ok   { background: #e3f1e7; color: #1c5130; }
+
+.empty-panel {
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--muted);
+}
+
+/* Quantity stepper */
+.qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.qty-stepper button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--brand);
+    font-size: 1.1rem;
+}
+.qty-stepper button:hover { background: var(--brand-soft); }
+.qty-stepper output { min-width: 32px; text-align: center; font-weight: 700; }
+
+@media (min-width: 992px) {
+    .qty-stepper button { width: 36px; height: 36px; }
+}
+
+/* Respect the system "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Secondary text colour that keeps AA contrast on white and paper. */
+.text-muted-ink { color: var(--muted); }

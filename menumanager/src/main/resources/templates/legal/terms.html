@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms and conditions</title>
+    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <link rel="stylesheet" href="/css/pages/legal.css">
+</head>
+<body class="legal-page">
+    <div th:replace="~{fragments/legal :: header}"></div>
+
+    <main class="container my-4 my-lg-5">
+        <article class="legal-content">
+            <h1>Terms and conditions</h1>
+            <p class="legal-meta">Last updated: <span th:text="${lastUpdated}">date</span></p>
+
+            <p>
+                These terms apply when you order food or drinks through this digital menu, and when
+                restaurant staff use the staff portal. By placing an order or creating a staff account
+                you agree to them. Please read them together with our
+                <a href="/privacy">Privacy policy</a>, <a href="/refunds">Refund policy</a> and
+                <a href="/cookies">Cookie policy</a>.
+            </p>
+
+            <div th:replace="~{fragments/legal :: operator}"></div>
+
+            <h2>Placing an order</h2>
+            <ul>
+                <li>Scan the QR code at your table or the counter to open the menu for that branch.</li>
+                <li>Prices are shown in Malaysian Ringgit (RM) and are the prices at the time you place the order.
+                    The price you pay is always the price recorded by our system, not the price on a printed menu or screenshot.</li>
+                <li>Your order is confirmed once payment is received. Orders paid at the counter must be paid within the
+                    time shown on the order screen, or they are cancelled automatically.</li>
+                <li>Dishes can sell out. If an item becomes unavailable after you order, staff will tell you and offer a
+                    replacement or a refund for that item.</li>
+                <li>Special instructions are passed to the kitchen, but we cannot promise every request can be met.</li>
+            </ul>
+
+            <h2>Allergies and dietary needs</h2>
+            <p>
+                Menu descriptions may not list every ingredient. If you have an allergy or dietary need, tell a member of
+                staff before you order. Kitchens handle many ingredients, so we cannot guarantee a dish is free from traces
+                of allergens.
+            </p>
+
+            <h2>Payment</h2>
+            <p>
+                You can pay at the counter, by card, or by online banking (FPX). Card and online banking payments are
+                processed by Stripe. We do not see or store your full card number or banking login.
+                A minimum amount applies to online payments, as shown at checkout.
+            </p>
+
+            <h2>Order status screen</h2>
+            <p>
+                After ordering you receive a private link to follow your order. Anyone with that link can see the order
+                and request a refund for it, so do not share it. The queue position is an estimate based on orders
+                received before yours and can change.
+            </p>
+
+            <h2>Refunds and cancellations</h2>
+            <p>See our <a href="/refunds">Refund policy</a>. Nothing in these terms limits rights you have under the
+                Consumer Protection Act 1999 or other Malaysian law.</p>
+
+            <h2>Staff accounts</h2>
+            <ul>
+                <li>Keep your password private and tell the account owner straight away if you think someone else has used it.</li>
+                <li>You are responsible for the menu items, prices, images and descriptions you publish. Only upload images
+                    you own or have permission to use.</li>
+                <li>We may suspend an account that is used to break the law or these terms.</li>
+            </ul>
+
+            <h2>Availability</h2>
+            <p>
+                We work to keep the service running but cannot promise it will always be available or free of errors.
+                If the menu is unavailable, please order with staff in person.
+            </p>
+
+            <h2>Liability</h2>
+            <p>
+                We are responsible for loss that is a foreseeable result of our failure to follow these terms or to use
+                reasonable care. We are not responsible for loss that was not foreseeable. This does not exclude
+                liability that cannot be excluded by law.
+            </p>
+
+            <h2>Changes to these terms</h2>
+            <p>We may update these terms. The date at the top shows when they last changed. The terms in force when you
+                place an order apply to that order.</p>
+
+            <h2>Governing law</h2>
+            <p>These terms are governed by the laws of Malaysia.</p>
+
+            <div th:replace="~{fragments/legal :: related}"></div>
+        </article>
+    </main>
+    <div th:replace="~{fragments/site :: storageNotice}"></div>
+    <script src="/js/shared/storage-notice.js"></script>
+</body>
+</html>

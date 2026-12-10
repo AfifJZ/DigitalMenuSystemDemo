@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="'Order #' + ${orderId}">Order status</title>
+    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <link rel="stylesheet" href="/css/pages/order-status.css">
+</head>
+<body class="order-page" th:attr="data-order-id=${orderId},data-token=${token},data-found=${found}">
+
+    <header class="customer-header">
+        <div class="container py-3 d-flex justify-content-between align-items-center gap-3">
+            <p class="brand-name" th:text="${branchName != null} ? ${branchName} : 'Your order'">Your order</p>
+            <a th:if="${menuUrl != null}" th:href="${menuUrl}" class="btn btn-header btn-sm">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to menu
+            </a>
+        </div>
+    </header>
+
+    <main class="container my-4">
+        <div class="order-shell">
+
+            <div th:unless="${found}" class="status-card text-center">
+                <i class="bi bi-search fs-1 d-block mb-2 text-muted-ink" aria-hidden="true"></i>
+                <h1 class="h4 fw-bold">We could not find this order</h1>
+                <p class="mb-0 text-muted-ink">
+                    Open the order link on the device you ordered from, or ask a member of staff
+                    and give them your order number.
+                </p>
+            </div>
+
+            <div th:if="${found}" class="status-card" id="statusCard">
+                <div class="status-col-main">
+                <div class="status-hero">
+                    <p class="mb-1 small fw-semibold text-muted-ink">Order number</p>
+                    <p class="order-number mb-3" th:text="'#' + ${orderId}">#1</p>
+
+                    <div class="prep-indicator" id="prepIndicator" aria-hidden="true">
+                        <i class="bi bi-hourglass-split" id="prepIcon"></i>
+                    </div>
+
+                    <div aria-live="polite" aria-atomic="true">
+                        <h1 class="status-title" id="statusTitle">Loading your order</h1>
+                        <p class="status-sub" id="statusSub">Getting the latest update from the kitchen.</p>
+                    </div>
+                </div>
+
+                <ol class="progress-steps" id="progressSteps" aria-label="Order progress">
+                    <li data-step="placed">Placed</li>
+                    <li data-step="paid">Paid</li>
+                    <li data-step="preparing">Preparing</li>
+                    <li data-step="ready">Ready</li>
+                </ol>
+
+                <div id="statusNotice" class="notice mb-3" hidden></div>
+                </div>
+
+                <div class="status-col-side">
+                <h2 class="h6 fw-bold mt-4 mt-lg-0">Items</h2>
+                <ul class="order-lines" id="orderLines"></ul>
+                <div class="d-flex justify-content-between fw-bold pt-2 border-top">
+                    <span>Total</span>
+                    <span>RM <span id="orderTotal">0.00</span></span>
+                </div>
+
+                <p class="small mt-3 mb-0 text-muted-ink">
+                    <span id="lastUpdated">Updates every few seconds.</span>
+                    Keep this page open or bookmark it to check later.
+                </p>
+
+                <details class="mt-4" id="refundBlock" hidden>
+                    <summary class="fw-semibold">Something wrong with your order?</summary>
+                    <form id="refundForm" class="mt-3" novalidate>
+                        <label for="refundReason" class="form-label">Tell the staff what went wrong</label>
+                        <textarea id="refundReason" class="form-control" rows="2" maxlength="200"
+                                  aria-describedby="refundHelp" required></textarea>
+                        <div class="form-text" id="refundHelp">
+                            Staff will review your request. See our <a href="/refunds" target="_blank" rel="noopener">Refund policy</a>.
+                        </div>
+                        <div class="invalid-feedback">Please describe the problem.</div>
+                        <button type="submit" class="btn btn-outline-danger mt-2">Send refund request</button>
+                    </form>
+                </details>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/site :: footer}"></div>
+    <div th:replace="~{fragments/site :: storageNotice}"></div>
+
+    <script src="/js/shared/storage-notice.js"></script>
+    <script type="module" src="/js/order/main.js"></script>
+</body>
+</html>

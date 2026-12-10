@@ -75,7 +75,7 @@ public class OrderService {
     @Scheduled(fixedDelay = 30_000)
     @Transactional
     public void autoCancelUnpaidCounterOrders() {
-        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(3);
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(COUNTER_PAY_WINDOW_MINUTES);
 
         List<Order> unpaid = orderRepo.findAll().stream()
                 .filter(o -> "UPFRONT_PAYMENT".equals(o.getStatus()))
@@ -86,62 +86,93 @@ public class OrderService {
             order.setStatus("CANCELLED");
             String note = order.getStaffNote();
             if (note == null || note.isBlank()) {
-                order.setStaffNote("Auto-cancelled: not paid at counter within 3 minutes.");
+                order.setStaffNote("Auto-cancelled: not paid at counter within " + COUNTER_PAY_WINDOW_MINUTES + " minutes.");
             } else if (!note.contains("Auto-cancelled")) {
-                order.setStaffNote(note + " | Auto-cancelled: not paid at counter within 3 minutes.");
+                order.setStaffNote(note + " | Auto-cancelled: not paid at counter within " + COUNTER_PAY_WINDOW_MINUTES + " minutes.");
             }
             orderRepo.save(order);
         }
+
+        // Online checkouts expire at Stripe after ONLINE_PAY_WINDOW_MINUTES;
+        // cancel the matching orders a little later so they do not linger.
+        LocalDateTime onlineCutoff = LocalDateTime.now().minusMinutes(ONLINE_PAY_WINDOW_MINUTES + 5L);
+        orderRepo.findByStatus("ONLINE_PAYMENT_PENDING", Sort.unsorted()).stream()
+                .filter(o -> o.getOrderTime() != null && o.getOrderTime().isBefore(onlineCutoff))
+                .forEach(o -> {
+                    o.setStatus("CANCELLED");
+                    o.setStaffNote("Auto-cancelled: online payment not completed.");
+                    orderRepo.save(o);
+                });
     }
 
+    /** Minutes a Stripe Checkout session stays open (Stripe minimum is 30). */
+    public static final int ONLINE_PAY_WINDOW_MINUTES = 30;
+
+    /** Minutes a counter order may stay unpaid before it is auto-cancelled. */
+    public static final int COUNTER_PAY_WINDOW_MINUTES = 3;
+    private static final int MAX_QUANTITY_PER_LINE = 50;
+    private static final int MAX_NOTE_LENGTH = 200;
+    private static final java.security.SecureRandom TOKEN_RANDOM = new java.security.SecureRandom();
+
+    /**
+     * Creates an order from the customer's cart.
+     *
+     * <p>The cart only tells us WHICH menu items and how many. Names and
+     * prices always come from the database, never from the browser, so a
+     * customer cannot change what they pay by editing the request.
+     * Table 0 is the branch's counter QR code.
+     */
     @Transactional
     public Order createOrderFromCart(List<Map<String, Object>> cartItems, String paymentMethod,
                                      Long branchId, Integer tableNumber) {
-        Long resolvedBranchId = null;
-        Integer resolvedTable = null;
-        if (branchId != null || tableNumber != null) {
-            if (branchId == null || tableNumber == null) {
-                throw new IllegalArgumentException("Invalid table scan. Please scan the QR code again.");
-            }
-            Branch branch = branchRepo.findById(branchId).orElse(null);
-            if (branch == null || !branch.isSetupComplete()
-                    || tableNumber < 1 || tableNumber > branch.getTableCount()) {
-                throw new IllegalArgumentException("Invalid branch or table number.");
-            }
-            resolvedBranchId = branchId;
-            resolvedTable = tableNumber;
+        if (branchId == null || tableNumber == null) {
+            throw new IllegalArgumentException("Please scan the QR code on your table to order.");
+        }
+        Branch branch = branchRepo.findById(branchId).orElse(null);
+        if (branch == null || !branch.isSetupComplete()
+                || tableNumber < 0 || tableNumber > branch.getTableCount()) {
+            throw new IllegalArgumentException("Invalid branch or table number. Please scan the QR code again.");
+        }
+        if (cartItems == null || cartItems.isEmpty()) {
+            throw new IllegalArgumentException("Your cart is empty.");
         }
 
         Order newOrder = new Order();
         newOrder.setOrderTime(LocalDateTime.now());
-        if ("COUNTER".equals(paymentMethod)) {
-            newOrder.setStatus("UPFRONT_PAYMENT");
-        } else {
-            newOrder.setStatus("ONLINE_PAYMENT_PENDING");
-        }
-        if (resolvedBranchId != null) {
-            newOrder.setBranchId(resolvedBranchId);
-        }
-        if (resolvedTable != null) {
-            newOrder.setTableNumber(resolvedTable);
-        }
+        newOrder.setStatus("COUNTER".equals(paymentMethod) ? "UPFRONT_PAYMENT" : "ONLINE_PAYMENT_PENDING");
+        newOrder.setBranchId(branchId);
+        newOrder.setTableNumber(tableNumber);
+        newOrder.setAccessToken(newAccessToken());
 
         // Save the Order first so it has an ID, then save each item
         // with order_id pointing back to it. The old @OneToMany is gone.
         double total = 0.0;
         List<OrderItem> items = new ArrayList<>();
         for (Map<String, Object> cartItem : cartItems) {
-            OrderItem item = new OrderItem();
-            item.setName(cartItem.get("name").toString());
-            item.setPrice(Double.valueOf(cartItem.get("price").toString()));
-            item.setQuantity(Integer.parseInt(cartItem.get("quantity").toString()));
-            if (cartItem.containsKey("note") && cartItem.get("note") != null) {
-                item.setNote(cartItem.get("note").toString());
+            Long menuId = parseLong(cartItem.get("id"));
+            int quantity = parseQuantity(cartItem.get("quantity"));
+            PublicMenu menuItem = menuId == null ? null : publicMenuRepo.findById(menuId).orElse(null);
+            if (menuItem == null || !branchId.equals(menuItem.getBranchId())) {
+                throw new IllegalArgumentException("An item in your cart is no longer on the menu. Please refresh the page.");
             }
-            total += (item.getPrice() * item.getQuantity());
+            if (!"AVAILABLE".equals(menuItem.getStatus())) {
+                throw new IllegalArgumentException(menuItem.getName() + " is not available right now. Please remove it from your cart.");
+            }
+            double unitPrice = menuItem.getPrice() == null ? 0.0 : menuItem.getPrice();
+
+            OrderItem item = new OrderItem();
+            item.setName(menuItem.getName());
+            item.setPrice(unitPrice);
+            item.setQuantity(quantity);
+            Object rawNote = cartItem.get("note");
+            if (rawNote != null && !rawNote.toString().isBlank()) {
+                String note = rawNote.toString().trim();
+                item.setNote(note.length() > MAX_NOTE_LENGTH ? note.substring(0, MAX_NOTE_LENGTH) : note);
+            }
+            total += unitPrice * quantity;
             items.add(item);
         }
-        newOrder.setTotalAmount(total);
+        newOrder.setTotalAmount(Math.round(total * 100.0) / 100.0);
         Order saved = orderRepo.save(newOrder);
 
         for (OrderItem item : items) {
@@ -150,6 +181,172 @@ public class OrderService {
         orderItemRepo.saveAll(items);
 
         return saved;
+    }
+
+    private static String newAccessToken() {
+        byte[] bytes = new byte[24];
+        TOKEN_RANDOM.nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static Long parseLong(Object raw) {
+        if (raw == null) return null;
+        try {
+            return Long.valueOf(raw.toString().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static int parseQuantity(Object raw) {
+        int quantity;
+        try {
+            quantity = raw == null ? 0 : (int) Double.parseDouble(raw.toString().trim());
+        } catch (NumberFormatException e) {
+            quantity = 0;
+        }
+        if (quantity < 1 || quantity > MAX_QUANTITY_PER_LINE) {
+            throw new IllegalArgumentException("Quantity must be between 1 and " + MAX_QUANTITY_PER_LINE + ".");
+        }
+        return quantity;
+    }
+
+    // ------------------------------------------------------------------
+    // Customer order tracking
+    // ------------------------------------------------------------------
+
+    /**
+     * Returns the order only when the token matches. Orders created before
+     * tokens existed have none and cannot be opened from the public page.
+     */
+    public java.util.Optional<Order> findTrackedOrder(Long orderId, String token) {
+        if (orderId == null || token == null || token.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return orderRepo.findById(orderId).filter(order -> order.getAccessToken() != null
+                && java.security.MessageDigest.isEqual(
+                        order.getAccessToken().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    /**
+     * Number of kitchen orders in the same branch that were placed before
+     * this one and are not yet ready. Zero when the order is not queued.
+     */
+    public long ordersAheadInKitchen(Order order) {
+        if (order == null || !"KITCHEN".equals(order.getStatus()) || order.getOrderTime() == null) {
+            return 0;
+        }
+        return orderRepo.findByStatus("KITCHEN", Sort.by(Sort.Direction.ASC, "orderTime")).stream()
+                .filter(o -> Objects.equals(o.getBranchId(), order.getBranchId()))
+                .filter(o -> !o.getId().equals(order.getId()))
+                .filter(o -> o.getOrderTime() != null && o.getOrderTime().isBefore(order.getOrderTime()))
+                .count();
+    }
+
+    /** Kitchen pressed "Start preparing". The order stays in KITCHEN status. */
+    public void startPreparing(Long orderId) {
+        orderRepo.findById(orderId).ifPresent(order -> {
+            if ("KITCHEN".equals(order.getStatus()) && order.getPreparingAt() == null) {
+                order.setPreparingAt(LocalDateTime.now());
+                orderRepo.save(order);
+            }
+        });
+    }
+
+    /** Kitchen marked the order ready for pickup or serving. */
+    public void markReady(Long orderId) {
+        orderRepo.findById(orderId).ifPresent(order -> {
+            if (!"KITCHEN".equals(order.getStatus())) return;
+            LocalDateTime now = LocalDateTime.now();
+            if (order.getPreparingAt() == null) order.setPreparingAt(now);
+            order.setCompletedAt(now);
+            order.setStatus("COMPLETED");
+            orderRepo.save(order);
+        });
+    }
+
+    /**
+     * Records a confirmed Stripe payment and sends the order to the kitchen.
+     * Called by both the success redirect and the webhook, so it only moves
+     * an order that is still waiting for payment. A late webhook can then
+     * never pull a finished order back into the kitchen queue.
+     */
+    @Transactional
+    public void markPaidOnline(Long orderId, String sessionId, String paymentIntentId) {
+        orderRepo.findById(orderId).ifPresent(order -> {
+            if (order.getStripeSessionId() == null) order.setStripeSessionId(sessionId);
+            if (order.getStripePaymentIntentId() == null) order.setStripePaymentIntentId(paymentIntentId);
+            if (order.getPaidAt() == null) order.setPaidAt(LocalDateTime.now());
+            if ("ONLINE_PAYMENT_PENDING".equals(order.getStatus())) {
+                order.setStatus("KITCHEN");
+            } else if ("CANCELLED".equals(order.getStatus()) || "ARCHIVED".equals(order.getStatus())) {
+                // Paid after the order was cancelled (for example a late
+                // Stripe payment). Put it in front of staff to refund.
+                order.setStatus("REFUND_REQUESTED");
+                order.setStaffNote("Paid online after the order was cancelled. Please refund.");
+            }
+            orderRepo.save(order);
+        });
+    }
+
+    /**
+     * Customer asks for a refund from the tracking page. Only paid orders
+     * that have not already been refunded or cancelled qualify.
+     */
+    public boolean requestRefund(Order order, String reason) {
+        if (order == null || !List.of("KITCHEN", "COMPLETED").contains(order.getStatus())) {
+            return false;
+        }
+        String clean = reason == null ? "" : reason.trim();
+        if (clean.isEmpty()) clean = "Customer requested refund";
+        if (clean.length() > MAX_NOTE_LENGTH) clean = clean.substring(0, MAX_NOTE_LENGTH);
+        order.setStatus("REFUND_REQUESTED");
+        order.setStaffNote(clean);
+        orderRepo.save(order);
+        return true;
+    }
+
+    /**
+     * Kitchen cancels an order it cannot make. An order already paid online
+     * is refunded through Stripe instead, so the customer is never left
+     * charged for a cancelled order.
+     */
+    public void cancelFromKitchen(Long orderId) {
+        orderRepo.findById(orderId).ifPresent(order -> {
+            if (!"KITCHEN".equals(order.getStatus())) return;
+            if (order.getStripePaymentIntentId() != null && !order.getStripePaymentIntentId().isBlank()) {
+                refundOrder(orderId, "Cancelled by kitchen");
+                return;
+            }
+            order.setStatus("CANCELLED");
+            orderRepo.save(order);
+        });
+    }
+
+    /** Hides a cancelled order from the kitchen board. */
+    public void dismissCancelled(Long orderId) {
+        orderRepo.findById(orderId).ifPresent(order -> {
+            if (!"CANCELLED".equals(order.getStatus())) return;
+            order.setStatus("ARCHIVED");
+            orderRepo.save(order);
+        });
+    }
+
+    /** Staff approved a customer's refund request. */
+    public void approveRefund(Long orderId) {
+        orderRepo.findById(orderId)
+                .filter(order -> "REFUND_REQUESTED".equals(order.getStatus()))
+                .ifPresent(order -> refundOrder(orderId, null));
+    }
+
+    /** Staff denied a refund: put the order back where it was. */
+    public void denyRefund(Long orderId) {
+        orderRepo.findById(orderId).ifPresent(order -> {
+            if (!"REFUND_REQUESTED".equals(order.getStatus())) return;
+            order.setStatus(order.getCompletedAt() != null ? "COMPLETED" : "KITCHEN");
+            orderRepo.save(order);
+        });
     }
 
     /**
@@ -391,6 +588,7 @@ public class OrderService {
     public void finalizeOrder(Long orderId, Double finalPrice, String staffNote) {
         orderRepo.findById(orderId).ifPresent(order -> {
             order.setStatus("COMPLETED");
+            if (order.getCompletedAt() == null) order.setCompletedAt(LocalDateTime.now());
             order.setTotalAmount(finalPrice);
             order.setStaffNote(staffNote);
             orderRepo.save(order);

@@ -1,0 +1,38 @@
+/* ==========================================================================
+   base/tokens.css
+   Design tokens shared by every page. Colour pairs used for text are
+   checked for WCAG AA contrast (4.5:1 or better).
+
+   Breakpoints used across the stylesheets (Bootstrap's own):
+     mobile   < 576px
+     tablet   576px to 991px
+     desktop  992px and up
+   ========================================================================== */
+
+:root {
+    --ink: #1d1f1c;          /* body text           15.9:1 on --paper */
+    --muted: #57534c;        /* secondary text       7.2:1 on --paper */
+    --paper: #faf7f2;        /* page background                       */
+    --surface: #ffffff;
+    --line: #e3dccf;
+    --brand: #1f3a2e;        /* deep green          11.9:1 with white */
+    --brand-soft: #e7efe9;
+    --accent: #9c3b1f;       /* terracotta, prices   6.6:1 on white   */
+    --accent-soft: #f6e7e1;
+    --ok: #256b3a;
+    --warn-bg: #fff4d6;
+    --warn-ink: #6b4a00;
+    --radius: 8px;
+    --radius-lg: 12px;
+
+    --bs-body-color: var(--ink);
+    --bs-body-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --bs-border-radius: var(--radius);
+    --bs-link-color-rgb: 31, 58, 46;
+    --bs-link-hover-color-rgb: 20, 38, 30;
+}
+
+body {
+    min-height: 100vh;
+    background-color: #ffffff;
+}

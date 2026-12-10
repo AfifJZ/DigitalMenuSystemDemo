@@ -52,6 +52,22 @@ public class Order {
     private LocalDateTime paidAt;
     private LocalDateTime refundedAt;
 
+    // --- Customer order tracking ---
+    /**
+     * Random secret handed to the customer when the order is created.
+     * The public order-status endpoints require it, so a customer can
+     * only see (or request a refund on) their own order, not any order
+     * whose number they guess.
+     */
+    @Column(length = 64)
+    private String accessToken;
+
+    /** Set when the kitchen presses "Start preparing". Status stays KITCHEN. */
+    private LocalDateTime preparingAt;
+
+    /** Set when the kitchen marks the order ready (status COMPLETED). */
+    private LocalDateTime completedAt;
+
     public Order() {}
 
     // Getters and Setters
@@ -79,4 +95,10 @@ public class Order {
     public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
     public LocalDateTime getRefundedAt() { return refundedAt; }
     public void setRefundedAt(LocalDateTime refundedAt) { this.refundedAt = refundedAt; }
+    public String getAccessToken() { return accessToken; }
+    public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
+    public LocalDateTime getPreparingAt() { return preparingAt; }
+    public void setPreparingAt(LocalDateTime preparingAt) { this.preparingAt = preparingAt; }
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
 }

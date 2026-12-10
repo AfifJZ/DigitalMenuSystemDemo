@@ -36,8 +36,7 @@ public class BranchManageController {
     @Autowired private OrganizationRepository organizationRepo;
     @Autowired private PublicMenuRepository publicMenuRepo;
 
-    @Value("${app.crypto.secret}")
-    private String cryptoSecret;
+    @Autowired private com.example.menumanager.config.CryptoSecret cryptoSecret;
 
     @GetMapping("/manage/branches")
     @Transactional(readOnly = true)
@@ -154,10 +153,10 @@ public class BranchManageController {
             return "redirect:/manage/branches";
         }
         
-        // Verify branch password only if encrypted password exists
-        if (branch.getEncryptedPassword() != null && !branch.getEncryptedPassword().isBlank()) {
-            String decryptedPassword = PasswordUtil.decrypt(branch.getEncryptedPassword(), cryptoSecret);
-            if (!decryptedPassword.equals(branchPassword)) {
+        // Check the branch password against its hash (does not depend on the
+        // encryption key, so it keeps working if APP_CRYPTO_SECRET changes).
+        if (branch.getPasswordHash() != null && !branch.getPasswordHash().isBlank()) {
+            if (branchPassword == null || !PasswordUtil.matches(branchPassword, branch.getPasswordHash())) {
                 redirectAttributes.addFlashAttribute("error", "Incorrect branch password.");
                 return "redirect:/manage/branches";
             }
@@ -229,8 +228,14 @@ public class BranchManageController {
             return ResponseEntity.ok(Map.of("ok", false, "error", "No stored password to reveal. Set a new password first."));
         }
 
-        String plainPassword = PasswordUtil.decrypt(branch.getEncryptedPassword(), cryptoSecret);
-        return ResponseEntity.ok(Map.of("ok", true, "password", plainPassword));
+        try {
+            String plainPassword = PasswordUtil.decrypt(branch.getEncryptedPassword(), cryptoSecret.value());
+            return ResponseEntity.ok(Map.of("ok", true, "password", plainPassword));
+        } catch (IllegalStateException e) {
+            // Saved with a different APP_CRYPTO_SECRET: it cannot be shown.
+            return ResponseEntity.ok(Map.of("ok", false,
+                    "error", "This password can no longer be shown. Please set a new branch password."));
+        }
     }
 
     private ManagerSession requireOrgAdmin(HttpSession httpSession) {

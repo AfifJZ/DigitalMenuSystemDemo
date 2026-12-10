@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Refund policy</title>
+    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <link rel="stylesheet" href="/css/pages/legal.css">
+</head>
+<body class="legal-page">
+    <div th:replace="~{fragments/legal :: header}"></div>
+
+    <main class="container my-4 my-lg-5">
+        <article class="legal-content">
+            <h1>Refund policy</h1>
+            <p class="legal-meta">Last updated: <span th:text="${lastUpdated}">date</span></p>
+
+            <div th:replace="~{fragments/legal :: operator}"></div>
+
+            <h2>When you can ask for a refund</h2>
+            <ul>
+                <li>You received the wrong item, or an item was missing.</li>
+                <li>An item was not prepared as described, or was not safe to eat.</li>
+                <li>You paid but the order was cancelled by the restaurant.</li>
+                <li>You were charged more than once for the same order.</li>
+            </ul>
+            <p>
+                Because food is prepared to order, we usually cannot refund an order only because you changed your mind
+                after the kitchen has started preparing it. Speak to staff and they will help where they can.
+            </p>
+
+            <h2>How to ask</h2>
+            <ol>
+                <li>Open your order status page and choose <strong>Something wrong with your order?</strong>, or</li>
+                <li>Speak to a member of staff and give them your order number.</li>
+            </ol>
+            <p>Please ask while you are still at the restaurant, so staff can check the order and put things right.</p>
+
+            <h2>What happens next</h2>
+            <ul>
+                <li>Staff review each request and can approve or decline it. You can see the result on your order status page.</li>
+                <li>Card and FPX payments are refunded to the original payment method through Stripe. The time it takes to
+                    reach your account depends on your bank.</li>
+                <li>Counter payments are refunded at the counter, in the same way you paid where possible.</li>
+            </ul>
+
+            <h2>Unpaid counter orders</h2>
+            <p>Orders chosen for payment at the counter are cancelled automatically if not paid within the time shown on
+                the order screen. No payment is taken for these orders.</p>
+
+            <h2>Your legal rights</h2>
+            <p>This policy does not affect your rights under the Consumer Protection Act 1999 or other Malaysian law.</p>
+
+            <div th:replace="~{fragments/legal :: related}"></div>
+        </article>
+    </main>
+    <div th:replace="~{fragments/site :: storageNotice}"></div>
+    <script src="/js/shared/storage-notice.js"></script>
+</body>
+</html>

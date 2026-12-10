@@ -30,8 +30,7 @@ public class ManagerAuthService {
     @Autowired private OtpService otpService;
     @Autowired private StripeConnectService stripeConnectService;
 
-    @Value("${app.crypto.secret}")
-    private String cryptoSecret;
+    @Autowired private com.example.menumanager.config.CryptoSecret cryptoSecret;
 
     /** Step 1 of registration: validate details, store pending data, send OTP. */
     public Optional<String> startRegistration(HttpSession httpSession, String orgName, String email, String password) {
@@ -197,7 +196,7 @@ public class ManagerAuthService {
         branch.setLocation(location.trim());
         branch.setTableCount(tableCount);
         branch.setPasswordHash(PasswordUtil.hash(password));
-        branch.setEncryptedPassword(PasswordUtil.encrypt(password, cryptoSecret));
+        branch.setEncryptedPassword(PasswordUtil.encrypt(password, cryptoSecret.value()));
         branch.setSetupComplete(true);
         branchRepo.save(branch);
         return BranchSetupResult.success(branch.getId());
@@ -284,7 +283,7 @@ public class ManagerAuthService {
             return Optional.of("Branch not found.");
         }
         branch.setPasswordHash(PasswordUtil.hash(newPassword));
-        branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret));
+        branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret.value()));
         branchRepo.save(branch);
         return Optional.empty();
     }
@@ -575,7 +574,7 @@ public class ManagerAuthService {
                 return Optional.of("Branch not found.");
             }
             branch.setPasswordHash(PasswordUtil.hash(newPassword));
-            branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret));
+            branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret.value()));
             branchRepo.save(branch);
         } else {
             Organization org = organizationRepo.findById(targetId).orElse(null);
@@ -687,7 +686,7 @@ public class ManagerAuthService {
             Branch branch = branchRepo.findById(targetId).orElse(null);
             if (branch == null) return Optional.of("Branch not found.");
             branch.setPasswordHash(PasswordUtil.hash(newPassword));
-            branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret));
+            branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret.value()));
             branchRepo.save(branch);
         } else {
             Organization org = organizationRepo.findById(targetId).orElse(null);
@@ -774,7 +773,7 @@ public class ManagerAuthService {
             Branch branch = branchRepo.findById(targetId).orElse(null);
             if (branch == null) return Optional.of("Branch not found.");
             branch.setPasswordHash(PasswordUtil.hash(newPassword));
-            branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret));
+            branch.setEncryptedPassword(PasswordUtil.encrypt(newPassword, cryptoSecret.value()));
             branchRepo.save(branch);
         } else {
             Organization org = organizationRepo.findById(targetId).orElse(null);

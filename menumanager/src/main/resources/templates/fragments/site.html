@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!-- Public footer with legal links. Used on customer-facing pages. -->
+    <footer th:fragment="footer" class="site-footer">
+        <div class="container">
+            <nav aria-label="Legal">
+                <ul class="site-footer-links">
+                    <li><a href="/terms">Terms</a></li>
+                    <li><a href="/privacy">Privacy</a></li>
+                    <li><a href="/refunds">Refunds</a></li>
+                    <li><a href="/cookies">Cookies</a></li>
+                </ul>
+            </nav>
+        </div>
+    </footer>
+
+    <!--
+        Storage notice. This site sets no advertising or analytics cookies,
+        only storage the service needs to work, so this is a notice rather
+        than an opt-in. Dismissal is remembered in localStorage by site.js.
+    -->
+    <div th:fragment="storageNotice" id="storageNotice" class="storage-notice" role="region" aria-label="Cookie notice" hidden>
+        <p class="mb-0">
+            We only use storage this site needs to work: a sign-in cookie for staff and
+            your order number on this device so you can check its status.
+            No advertising or analytics cookies. <a href="/cookies">Cookie policy</a>
+        </p>
+        <button type="button" class="btn btn-sm btn-dark" id="storageNoticeClose">OK, got it</button>
+    </div>
+</body>
+</html>

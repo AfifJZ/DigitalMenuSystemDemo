@@ -1,0 +1,43 @@
+/* ==========================================================================
+   pages/auth.css
+   Staff sign in, register, verify email, forgot and reset password.
+   Plain calm background; no gradients.
+   ========================================================================== */
+
+body.auth-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 12px 0;
+}
+
+.auth-main {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.auth-card {
+    max-width: 480px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+}
+
+.nav-pills .nav-link { border-radius: var(--radius); color: var(--brand); }
+.nav-pills .nav-link.active { background-color: var(--brand); color: #fff; }
+
+/* One-time code input on the verify-email page */
+.otp-input {
+    font-size: 1.5rem;
+    letter-spacing: 0.5rem;
+    text-align: center;
+}
+
+body.auth-page .site-footer { width: 100%; max-width: 480px; }
+
+/* Tablet and desktop: more breathing room around the card. */
+@media (min-width: 576px) {
+    body.auth-page { padding-top: 48px; }
+}

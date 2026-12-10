@@ -1,6 +1,5 @@
 package com.example.menumanager.controller;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -76,8 +75,9 @@ public class PaymentController {
             ));
         }
 
+        Order newOrder = null;
         try {
-            Order newOrder = orderService.createOrderFromCart(cartItems, paymentMethod, branchId, tableNumber);
+            newOrder = orderService.createOrderFromCart(cartItems, paymentMethod, branchId, tableNumber);
             double total = newOrder.getTotalAmount() != null ? newOrder.getTotalAmount() : 0.0;
 
             // 2) Create Stripe Checkout Session
@@ -85,29 +85,20 @@ public class PaymentController {
 
             long amountInSen = Math.round(total * 100.0); // RM -> sen
             if (amountInSen <= 0) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                        "ok", false,
-                        "error", "Cart total must be greater than 0"
-                ));
+                return rejectAndCancel(newOrder, HttpStatus.BAD_REQUEST, "Cart total must be greater than 0");
             }
 
             boolean isCard = "CARD".equalsIgnoreCase(paymentMethod);
             boolean isOnlineBanking = "ONLINE".equalsIgnoreCase(paymentMethod);
             if (!isCard && !isOnlineBanking) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                        "ok", false,
-                        "error", "Unsupported online payment method."
-                ));
+                return rejectAndCancel(newOrder, HttpStatus.BAD_REQUEST, "Unsupported online payment method.");
             }
 
             long stripeMinSen = Math.round(stripeMinAmountMyr * 100.0);
             if (amountInSen < stripeMinSen) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                        "ok", false,
-                        "error", String.format(
-                                "Online payments (card & FPX) require a minimum of RM %.2f (Stripe rule). Use Pay at Counter for smaller amounts.",
-                                stripeMinAmountMyr)
-                ));
+                return rejectAndCancel(newOrder, HttpStatus.BAD_REQUEST, String.format(
+                        "Card and online banking need at least RM %.2f. Please pay at the counter for smaller orders.",
+                        stripeMinAmountMyr));
             }
 
             String successUrl = publicBaseUrl + "/api/payments/stripe/success?session_id={CHECKOUT_SESSION_ID}";
@@ -117,6 +108,9 @@ public class PaymentController {
                     .setMode(SessionCreateParams.Mode.PAYMENT)
                     .setSuccessUrl(successUrl)
                     .setCancelUrl(cancelUrl)
+                    // Close the checkout after 30 minutes; OrderService cancels the
+                    // order shortly after, so unpaid online orders never linger.
+                    .setExpiresAt(java.time.Instant.now().plusSeconds(OrderService.ONLINE_PAY_WINDOW_MINUTES * 60L).getEpochSecond())
                     .addLineItem(SessionCreateParams.LineItem.builder()
                             .setQuantity(1L)
                             .setPriceData(SessionCreateParams.LineItem.PriceData.builder()
@@ -142,10 +136,8 @@ public class PaymentController {
             String connectedAccountId = resolveStripeAccountId(branchId);
             if (stripeConnectService.isConnectEnabled()) {
                 if (connectedAccountId == null) {
-                    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                            "ok", false,
-                            "error", "Online payment is not available. Please scan the table QR code or use Pay at Counter."
-                    ));
+                    return rejectAndCancel(newOrder, HttpStatus.BAD_REQUEST,
+                            "Online payment is not available here. Please pay at the counter.");
                 }
             }
 
@@ -162,6 +154,7 @@ public class PaymentController {
             return ResponseEntity.ok(Map.of(
                     "ok", true,
                     "orderId", newOrder.getId(),
+                    "token", newOrder.getAccessToken(),
                     "checkoutUrl", session.getUrl()
             ));
         } catch (IllegalArgumentException e) {
@@ -170,16 +163,20 @@ public class PaymentController {
                     "error", e.getMessage()
             ));
         } catch (StripeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
-                    "ok", false,
-                    "error", e.getMessage()
-            ));
+            return rejectAndCancel(newOrder, HttpStatus.BAD_GATEWAY,
+                    "Online payment could not be started. Please try again or pay at the counter.");
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
-                    "ok", false,
-                    "error", "Server error creating payment session"
-            ));
+            return rejectAndCancel(newOrder, HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Online payment could not be started. Please pay at the counter.");
         }
+    }
+
+    /** Cancels an order whose online checkout could not start, then reports the error. */
+    private ResponseEntity<?> rejectAndCancel(Order order, HttpStatus status, String message) {
+        if (order != null) {
+            orderService.updateOrderStatus(order.getId(), "CANCELLED");
+        }
+        return ResponseEntity.status(status).body(Map.of("ok", false, "error", message));
     }
 
     /**
@@ -200,18 +197,16 @@ public class PaymentController {
         String orderIdStr = session.getMetadata() != null ? session.getMetadata().get("orderId") : null;
         boolean paid = "paid".equalsIgnoreCase(session.getPaymentStatus());
 
-        if (paid && orderIdStr != null && !orderIdStr.isBlank()) {
+        if (orderIdStr != null && !orderIdStr.isBlank()) {
             Long orderId = Long.valueOf(orderIdStr);
-            orderRepo.findById(orderId).ifPresent(order -> {
-                order.setStripeSessionId(sessionId);
-                order.setStripePaymentIntentId(session.getPaymentIntent());
-                order.setPaidAt(LocalDateTime.now());
-                orderRepo.save(order);
-            });
-            orderService.updateOrderStatus(orderId, "KITCHEN");
-            return ResponseEntity.status(HttpStatus.FOUND)
-                    .header("Location", "/customer?payment=success&orderId=" + orderIdStr)
-                    .build();
+            // Not "paid" yet (some bank payments confirm later): the webhook
+            // finishes the job and the status page shows "waiting for payment".
+            if (paid) orderService.markPaidOnline(orderId, sessionId, session.getPaymentIntent());
+            String location = orderRepo.findById(orderId)
+                    .filter(o -> o.getAccessToken() != null)
+                    .map(o -> "/order/" + o.getId() + "?t=" + o.getAccessToken() + (paid ? "&payment=success" : ""))
+                    .orElse("/customer?payment=success");
+            return ResponseEntity.status(HttpStatus.FOUND).header("Location", location).build();
         }
 
         return ResponseEntity.status(HttpStatus.FOUND)
@@ -251,13 +246,7 @@ public class PaymentController {
                     String orderIdStr = session.getMetadata() != null ? session.getMetadata().get("orderId") : null;
                     if (orderIdStr != null && !orderIdStr.isBlank()) {
                         Long orderId = Long.valueOf(orderIdStr);
-                        orderRepo.findById(orderId).ifPresent(order -> {
-                            order.setStripeSessionId(session.getId());
-                            order.setStripePaymentIntentId(session.getPaymentIntent());
-                            if (order.getPaidAt() == null) order.setPaidAt(LocalDateTime.now());
-                            orderRepo.save(order);
-                        });
-                        orderService.updateOrderStatus(orderId, "KITCHEN");
+                        orderService.markPaidOnline(orderId, session.getId(), session.getPaymentIntent());
                     }
                 }
             }
