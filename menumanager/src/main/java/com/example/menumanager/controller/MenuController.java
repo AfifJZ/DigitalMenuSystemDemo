@@ -110,21 +110,39 @@ public class MenuController {
                            @RequestParam(value = "imageFile", required = false) MultipartFile imageFile,
                            HttpSession httpSession,
                            jakarta.servlet.http.HttpServletRequest request) {
-        // Tag every new item with the branch the staff is currently
-        // working in. Without this, an item would be branch-less and
-        // wouldn't show up in the customer view of any branch.
+        // Work out which branch the item belongs to. Branch staff always
+        // save into their own branch; an owner may save into any branch of
+        // their organization (the branch page sends its branchId).
         ManagerSession manager = managerAuthService.getSession(httpSession);
-        if (manager != null
-                && manager.getBranchId() != null
-                && (menuItem.getBranchId() == null
-                    || !manager.getBranchId().equals(menuItem.getBranchId()))) {
-            menuItem.setBranchId(manager.getBranchId());
+        java.util.Set<Long> editable = editableBranchIds(manager);
+        Long targetBranch = manager == null ? null
+                : (manager.isOrganizationLevel() && editable.contains(menuItem.getBranchId()))
+                        ? menuItem.getBranchId()
+                        : manager.getBranchId();
+        if (targetBranch == null || !editable.contains(targetBranch)) {
+            return redirectBack(request);
         }
+
+        // Editing an existing item: it must already belong to a branch this
+        // person manages, so an id from another restaurant cannot be overwritten.
+        if (menuItem.getId() != null) {
+            PublicMenu existing = publicMenuRepo.findById(menuItem.getId()).orElse(null);
+            if (existing == null || !editable.contains(existing.getBranchId())) {
+                return redirectBack(request);
+            }
+            if (request.getParameter("status") == null) {
+                menuItem.setStatus(existing.getStatus()); // the edit form has no status field
+            }
+        }
+        menuItem.setBranchId(targetBranch);
 
         // Handle image upload
         if (imageFile != null && !imageFile.isEmpty()) {
             try {
-                String fileName = System.currentTimeMillis() + "_" + imageFile.getOriginalFilename();
+                // Keep only safe characters so the name cannot point outside the uploads folder.
+                String original = imageFile.getOriginalFilename() == null ? "image" : imageFile.getOriginalFilename();
+                String safeName = original.replaceAll("[^A-Za-z0-9._-]", "_").replaceAll("\\.{2,}", "_");
+                String fileName = System.currentTimeMillis() + "_" + safeName;
                 java.nio.file.Path uploadPath = java.nio.file.Paths.get("src/main/resources/static/uploads");
                 java.nio.file.Files.createDirectories(uploadPath);
                 java.nio.file.Files.copy(imageFile.getInputStream(), uploadPath.resolve(fileName));
@@ -139,10 +157,34 @@ public class MenuController {
         return redirectBack(request);
     }
 
-    @GetMapping("/staff/delete/{id}")
-    public String deleteItem(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
-        publicMenuRepo.deleteById(id);
+    @PostMapping("/staff/delete/{id}")
+    public String deleteItem(@PathVariable Long id, HttpSession httpSession,
+                             jakarta.servlet.http.HttpServletRequest request) {
+        java.util.Set<Long> editable = editableBranchIds(managerAuthService.getSession(httpSession));
+        publicMenuRepo.findById(id)
+                .filter(item -> editable.contains(item.getBranchId()))
+                .ifPresent(publicMenuRepo::delete);
         return redirectBack(request);
+    }
+
+    private static final java.util.Set<String> MENU_STATUSES =
+            java.util.Set.of("AVAILABLE", "PAUSED", "SOLD_OUT", "UNAVAILABLE");
+
+    /**
+     * Branches whose menu this person may change: their own branch for
+     * branch staff, every branch of the organization for an owner.
+     */
+    private java.util.Set<Long> editableBranchIds(ManagerSession manager) {
+        // HashSet on purpose: contains(null) must return false, not throw.
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        if (manager == null) return ids;
+        if (manager.isOrganizationLevel()) {
+            managerAuthService.getBranchesForOrganization(manager.getOrganizationId())
+                    .forEach(b -> ids.add(b.getId()));
+        } else if (manager.getBranchId() != null) {
+            ids.add(manager.getBranchId());
+        }
+        return ids;
     }
 
     // --- CUSTOMER ROUTES ---
@@ -233,89 +275,22 @@ public class MenuController {
         return "customer";
     }
 
-    // --- DEBUG: raw JSON dump of every menu item, grouped by branch ---
-    // Lets the user see exactly what is in the menu_items table without
-    // going through the Thymeleaf page. Visit /api/debug/menu.
-    @GetMapping(value = "/api/debug/menu", produces = "application/json")
-    @ResponseBody
-    public java.util.Map<String, Object> debugMenu() {
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        java.util.List<java.util.Map<String, Object>> rows = new java.util.ArrayList<>();
-        for (PublicMenu m : publicMenuRepo.findAll()) {
-            java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
-            r.put("id", m.getId());
-            r.put("name", m.getName());
-            r.put("category", m.getCategory());
-            r.put("price", m.getPrice());
-            r.put("status", m.getStatus());
-            r.put("branch_id", m.getBranchId());
-            rows.add(r);
-        }
-        out.put("count", rows.size());
-        out.put("items", rows);
-        return out;
-    }
-
-    // --- DEBUG: raw JSON dump of every branch ---
-    @GetMapping(value = "/api/debug/branches", produces = "application/json")
-    @ResponseBody
-    public java.util.Map<String, Object> debugBranches() {
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        java.util.List<java.util.Map<String, Object>> rows = new java.util.ArrayList<>();
-        for (Branch b : branchRepo.findAll()) {
-            java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
-            r.put("id", b.getId());
-            r.put("name", b.getName());
-            r.put("table_count", b.getTableCount());
-            r.put("setup_complete", b.isSetupComplete());
-            r.put("organization_id", b.getOrganization() == null ? null : b.getOrganization().getId());
-            rows.add(r);
-        }
-        out.put("count", rows.size());
-        out.put("branches", rows);
-        return out;
-    }
-
-    // --- DEBUG: raw JSON dump of every order, grouped by status ---
-    // Lets you verify the dashboard filter is seeing the orders you
-    // placed. The PAID_STATUSES set in OrderService is what's expected
-    // to show up on the dashboard: UPFRONT_PAYMENT, ONLINE_PAYMENT_PENDING,
-    // KITCHEN, and COMPLETED.
-    @GetMapping(value = "/api/debug/orders", produces = "application/json")
-    @ResponseBody
-    public java.util.Map<String, Object> debugOrders() {
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        java.util.List<java.util.Map<String, Object>> rows = new java.util.ArrayList<>();
-        java.util.Map<String, Integer> statusCounts = new java.util.LinkedHashMap<>();
-        for (Order o : orderRepo.findAll(Sort.by(Sort.Direction.DESC, "orderTime"))) {
-            java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
-            r.put("id", o.getId());
-            r.put("status", o.getStatus());
-            r.put("total", o.getTotalAmount());
-            r.put("branch_id", o.getBranchId());
-            r.put("table", o.getTableNumber());
-            r.put("placed", o.getOrderTime() == null ? null : o.getOrderTime().toString());
-            r.put("paid_counted", o.getOrderTime() != null
-                    && o.getStatus() != null
-                    && (o.getStatus().equals("UPFRONT_PAYMENT")
-                        || o.getStatus().equals("ONLINE_PAYMENT_PENDING")
-                        || o.getStatus().equals("KITCHEN")
-                        || o.getStatus().equals("COMPLETED")));
-            rows.add(r);
-            statusCounts.merge(o.getStatus() == null ? "(null)" : o.getStatus(), 1, Integer::sum);
-        }
-        out.put("count", rows.size());
-        out.put("by_status", statusCounts);
-        out.put("orders", rows);
-        return out;
-    }
-
-    // --- CHEF DISPLAY ROUTE (read-only, no authentication required) ---
+    // --- CHEF DISPLAY ROUTE ---
+    // Kitchen screen for branch staff. It shows customer notes and table
+    // numbers, so it needs a staff sign-in (WebConfig) and shows only the
+    // signed-in branch, the same way /kitchen does.
     @GetMapping("/chef")
-    public String chefDisplay(Model model) {
-        List<Order> allOrders = orderRepo.findAll(Sort.by(Sort.Direction.ASC, "orderTime"));
-        List<Order> activeOrders = allOrders.stream()
-                .filter(o -> "KITCHEN".equals(o.getStatus()))
+    public String chefDisplay(Model model, HttpSession httpSession) {
+        ManagerSession manager = managerAuthService.getSession(httpSession);
+        if (manager == null) {
+            return "redirect:/manage/login";
+        }
+        if (manager.isOrganizationLevel()) {
+            return "redirect:/manage";
+        }
+        final Long branchIdFilter = manager.getBranchId();
+        List<Order> activeOrders = orderRepo.findByStatus("KITCHEN", Sort.by(Sort.Direction.ASC, "orderTime")).stream()
+                .filter(o -> branchIdFilter == null || o.getBranchId() == null || branchIdFilter.equals(o.getBranchId()))
                 .toList();
 
         java.util.Map<Long, java.util.List<OrderItem>> orderItemsMap = new java.util.HashMap<>();
@@ -727,13 +702,20 @@ public class MenuController {
         return out.toString();
     }
     // --- NEW: STAFF ROUTE FOR STATUS UPDATES ---
-    @GetMapping("/staff/status/{id}")
+    @PostMapping("/staff/status/{id}")
     public String updateItemStatus(@PathVariable Long id, @RequestParam String status,
+                                   HttpSession httpSession,
                                    jakarta.servlet.http.HttpServletRequest request) {
-        publicMenuRepo.findById(id).ifPresent(item -> {
-            item.setStatus(status);
-            publicMenuRepo.save(item);
-        });
+        if (!MENU_STATUSES.contains(status)) {
+            return redirectBack(request);
+        }
+        java.util.Set<Long> editable = editableBranchIds(managerAuthService.getSession(httpSession));
+        publicMenuRepo.findById(id)
+                .filter(item -> editable.contains(item.getBranchId()))
+                .ifPresent(item -> {
+                    item.setStatus(status);
+                    publicMenuRepo.save(item);
+                });
         return redirectBack(request);
     }
     // --- NEW: Route to check how many orders are in the queue ---

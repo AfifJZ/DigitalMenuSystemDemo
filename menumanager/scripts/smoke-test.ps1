@@ -152,9 +152,13 @@ Write-Host ("Smoke test against $BaseUrl (run $run)") -ForegroundColor White
 # ---------------------------------------------------------------------------
 Write-Section 'Public access is blocked for staff pages'
 # ---------------------------------------------------------------------------
-foreach ($p in '/staff', '/kitchen', '/billing', '/manage', '/manage/branches') {
+foreach ($p in '/staff', '/kitchen', '/chef', '/billing', '/manage', '/manage/branches') {
     $r = Invoke-Http -Path $p
     Test-Check "anonymous GET $p redirects to sign in" ($r.Code -eq 302 -and $r.Location -match '/manage/login') "$($r.Code) $($r.Location)"
+}
+foreach ($p in '/api/debug/menu', '/api/debug/branches', '/api/debug/orders') {
+    $r = Invoke-Http -Path $p
+    Test-Check "old debug endpoint $p is gone" ($r.Code -eq 404) "$($r.Code)"
 }
 $r = Invoke-Http -Method POST -Path '/kitchen/complete/1'
 Test-Check 'anonymous POST /kitchen/complete redirects to sign in' ($r.Code -eq 302 -and $r.Location -match '/manage/login') "$($r.Code)"
@@ -261,10 +265,50 @@ foreach ($acc in $accounts) {
 
 # Mark one dish sold out in branch A.
 $soldOut = $a.Items | Where-Object { $_.Name -eq 'Cendol' }
-$r = Invoke-Http -Jar $a.StaffJar -Path ("/staff/status/$($soldOut.Id)?status=" + [uri]::EscapeDataString('SOLD OUT'))
+$r = Invoke-Http -Jar $a.StaffJar -Path "/staff/status/$($soldOut.Id)?status=SOLD_OUT"
+Test-Check 'old GET status link is refused (405)' ($r.Code -eq 405) "$($r.Code)"
+$r = Invoke-Http -Jar $a.StaffJar -Method POST -Path "/staff/status/$($soldOut.Id)" -Form @{ status = 'SOLD_OUT' }
 $menu = Invoke-Http -Path "/customer?branch=$($a.BranchId)&table=1"
 Test-Check 'sold-out dish shows as not available' ($menu.Body -match 'Cendol is not available') ''
 $available = @($a.Items | Where-Object { $_.Id -ne $soldOut.Id })
+
+# ---------------------------------------------------------------------------
+Write-Section 'Menu changes stay inside each account'
+# ---------------------------------------------------------------------------
+$target = $available[0]
+$r = Invoke-Http -Jar $a.StaffJar -Method POST -Path "/staff/status/$($target.Id)" -Form @{ status = 'NOT_A_STATUS' }
+Test-Check 'unknown status value is ignored' ((Invoke-Http -Path "/customer?branch=$($a.BranchId)&table=1").Body -match ('Add ' + [regex]::Escape($target.Name) + ' to order'))
+
+$r = Invoke-Http -Jar $b.StaffJar -Method POST -Path "/staff/status/$($target.Id)" -Form @{ status = 'SOLD_OUT' }
+Test-Check "branch B staff cannot mark branch A's dish sold out" ((Invoke-Http -Path "/customer?branch=$($a.BranchId)&table=1").Body -match ('Add ' + [regex]::Escape($target.Name) + ' to order'))
+
+$r = Invoke-Http -Jar $b.OwnerJar -Method POST -Path "/staff/status/$($target.Id)" -Form @{ status = 'SOLD_OUT' }
+Test-Check "owner B cannot mark branch A's dish sold out" ((Invoke-Http -Path "/customer?branch=$($a.BranchId)&table=1").Body -match ('Add ' + [regex]::Escape($target.Name) + ' to order'))
+
+$r = Invoke-Http -Jar $b.StaffJar -Method POST -Path "/staff/delete/$($target.Id)"
+Test-Check "branch B staff cannot delete branch A's dish" (@(Get-MenuItems $a.BranchId | Where-Object { $_.Id -eq $target.Id }).Count -eq 1)
+
+$r = Invoke-Http -Jar $b.StaffJar -Method POST -Path '/staff/save' -Multipart @(
+    "id=$($target.Id)", 'name=Overwritten', 'description=x', 'price=0.10', 'category=Mains')
+$aNames = (Get-MenuItems $a.BranchId).Name
+$bCount = @(Get-MenuItems $b.BranchId).Count
+Test-Check "branch B staff cannot overwrite branch A's dish by id" (($aNames -contains $target.Name) -and ($aNames -notcontains 'Overwritten') -and $bCount -eq $dishes.Count) "B menu count $bCount"
+
+$r = Invoke-Http -Jar $a.OwnerJar -Method POST -Path "/staff/status/$($target.Id)" -Form @{ status = 'PAUSED' }
+Test-Check "owner A can pause a dish in their own branch" ((Invoke-Http -Path "/customer?branch=$($a.BranchId)&table=1").Body -match ([regex]::Escape($target.Name) + ' is not available'))
+$r = Invoke-Http -Jar $a.OwnerJar -Method POST -Path "/staff/status/$($target.Id)" -Form @{ status = 'AVAILABLE' }
+
+$r = Invoke-Http -Jar $a.StaffJar -Method POST -Path '/staff/save' -Multipart @(
+    'name=Temporary Special', 'description=Deleted by the test', 'price=5.00', 'category=Specials', 'status=AVAILABLE')
+$temp = Get-MenuItems $a.BranchId | Where-Object { $_.Name -eq 'Temporary Special' }
+$r = Invoke-Http -Jar $a.StaffJar -Path "/staff/delete/$($temp.Id)"
+Test-Check 'old GET delete link is refused (405)' ($r.Code -eq 405) "$($r.Code)"
+$r = Invoke-Http -Jar $a.StaffJar -Method POST -Path "/staff/delete/$($temp.Id)"
+Test-Check 'branch A staff can delete their own dish' (@(Get-MenuItems $a.BranchId | Where-Object { $_.Name -eq 'Temporary Special' }).Count -eq 0)
+
+$r = Invoke-Http -Jar $a.StaffJar -Method POST -Path '/staff/save' -Multipart @(
+    "id=$($target.Id)", "name=$($target.Name)", 'description=Edited by the test', "price=$($target.Price)", 'category=Mains')
+Test-Check 'branch A staff can edit their own dish' ((Invoke-Http -Path "/customer?branch=$($a.BranchId)&table=1").Body -match 'Edited by the test')
 
 # ---------------------------------------------------------------------------
 Write-Section 'Fake customer orders (branch A)'
@@ -332,8 +376,12 @@ Test-Check 'last order sees 3 orders ahead' ((Get-Order $o4.Id $o4.Token).orders
 
 $kitchen = Invoke-Http -Jar $a.StaffJar -Path '/kitchen'
 Test-Check 'kitchen escapes a customer note with HTML' ($kitchen.Body -notmatch '<script>alert\(1\)</script>' -and $kitchen.Body -match '&lt;script&gt;')
-$chef = Invoke-Http -Path '/chef'
-Test-Check 'chef display escapes the same note' ($chef.Code -eq 200 -and $chef.Body -notmatch '<script>alert\(1\)</script>')
+$chef = Invoke-Http -Jar $a.StaffJar -Path '/chef'
+Test-Check 'chef display (staff A) shows the order and escapes the note' ($chef.Code -eq 200 -and $chef.Body -match ('#<span>' + $o1.Id + '</span>') -and $chef.Body -notmatch '<script>alert\(1\)</script>')
+$chefB = Invoke-Http -Jar $b.StaffJar -Path '/chef'
+Test-Check "chef display (staff B) does not show branch A orders" ($chefB.Code -eq 200 -and $chefB.Body -notmatch ('#<span>' + $o1.Id + '</span>'))
+$chefOwner = Invoke-Http -Jar $a.OwnerJar -Path '/chef'
+Test-Check 'owner is sent away from the chef display' ($chefOwner.Code -eq 302) "$($chefOwner.Code)"
 
 $kitchenB = Invoke-Http -Jar $b.StaffJar -Path '/kitchen'
 Test-Check "branch B kitchen does not show branch A orders" ($kitchenB.Body -notmatch ('Order #<span>' + $o1.Id + '</span>'))

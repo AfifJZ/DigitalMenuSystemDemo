@@ -126,11 +126,11 @@
                                         <div class="dropdown d-inline-block me-1">
                                             <button class="btn btn-sm btn-outline-secondary dropdown-toggle fw-bold" type="button" data-bs-toggle="dropdown">Status</button>
                                             <ul class="dropdown-menu shadow-sm">
-                                                <li><a class="dropdown-item text-warning fw-bold" th:href="@{/staff/status/{id}?status=PAUSED(id=${item.id})}"><i class="bi bi-pause-circle me-2"></i>Paused</a></li>
-                                                <li><a class="dropdown-item text-danger fw-bold" th:href="@{/staff/status/{id}?status=SOLD_OUT(id=${item.id})}"><i class="bi bi-slash-circle me-2"></i>Sold Out</a></li>
-                                                <li><a class="dropdown-item text-muted fw-bold" th:href="@{/staff/status/{id}?status=UNAVAILABLE(id=${item.id})}"><i class="bi bi-x-circle me-2"></i>Not Available</a></li>
+                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="PAUSED"><button type="submit" class="dropdown-item text-warning fw-bold"><i class="bi bi-pause-circle me-2"></i>Paused</button></form></li>
+                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="SOLD_OUT"><button type="submit" class="dropdown-item text-danger fw-bold"><i class="bi bi-slash-circle me-2"></i>Sold Out</button></form></li>
+                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="UNAVAILABLE"><button type="submit" class="dropdown-item text-muted fw-bold"><i class="bi bi-x-circle me-2"></i>Not Available</button></form></li>
                                                 <li><hr class="dropdown-divider"></li>
-                                                <li><a class="dropdown-item text-success fw-bold" th:href="@{/staff/status/{id}?status=AVAILABLE(id=${item.id})}"><i class="bi bi-check-circle me-2"></i>Available</a></li>
+                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="AVAILABLE"><button type="submit" class="dropdown-item text-success fw-bold"><i class="bi bi-check-circle me-2"></i>Available</button></form></li>
                                             </ul>
                                         </div>
                                         <button class="btn btn-sm btn-outline-primary me-1"
@@ -139,7 +139,7 @@
                                                 onclick="window.populateStaffModal(this)" title="Edit Item">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
-                                        <a th:href="@{/staff/delete/{id}(id=${item.id})}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete item?');"><i class="bi bi-trash"></i></a>
+                                        <form th:action="@{/staff/delete/{id}(id=${item.id})}" method="post" class="d-inline" onsubmit="return confirm('Delete this item?');"><button type="submit" class="btn btn-sm btn-outline-danger" th:attr="aria-label='Delete ' + ${item.name}"><i class="bi bi-trash" aria-hidden="true"></i></button></form>
                                     </td>
                                 </tr>
                             </tbody>
@@ -160,6 +160,7 @@
                 </div>
                 <form th:action="@{/staff/save}" th:object="${newItem}" method="post" enctype="multipart/form-data">
                     <input type="hidden" th:field="*{id}">
+                    <input type="hidden" name="branchId" th:value="${branch.id}">
                     <div class="modal-body bg-light">
                         <div class="mb-3"><label class="form-label text-secondary small fw-bold">Name</label><input type="text" class="form-control" th:field="*{name}" required></div>
                         <div class="row">

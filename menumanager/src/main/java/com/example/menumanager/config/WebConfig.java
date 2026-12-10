@@ -14,7 +14,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(managerAuthInterceptor)
                 .addPathPatterns("/manage", "/manage/**", "/staff", "/staff/**",
-                        "/kitchen", "/kitchen/**", "/billing", "/billing/**")
+                        "/kitchen", "/kitchen/**", "/chef", "/chef/**", "/billing", "/billing/**")
                 .excludePathPatterns("/manage/login", "/manage/register", "/manage/logout",
                         "/manage/verify-email", "/manage/verify-email/**",
                         "/manage/forgot-password", "/manage/forgot-password/**",
