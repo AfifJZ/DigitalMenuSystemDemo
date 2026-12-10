@@ -70,6 +70,13 @@
         };
     }
 
+    // A dataset counts as empty when it has no labels or every value is
+    // zero (the hour series always has 24 slots, even with no orders).
+    function hasData(labels, values) {
+        return Array.isArray(labels) && labels.length > 0
+            && Array.isArray(values) && values.some(function (v) { return Number(v) > 0; });
+    }
+
     function showEmpty(canvas, icon, text) {
         const box = canvas.closest('.chart-box') || canvas;
         box.outerHTML =
@@ -81,7 +88,7 @@
     // --- Revenue chart -------------------------------------------------------
     const revenueCanvas = document.getElementById('revenueChart');
     if (revenueCanvas) {
-        if (!data.chartLabels || data.chartLabels.length === 0) {
+        if (!hasData(data.chartLabels, data.chartData)) {
             showEmpty(revenueCanvas, 'bi-graph-up', 'No revenue yet for this period.');
         } else {
             new Chart(revenueCanvas.getContext('2d'), {
@@ -110,7 +117,7 @@
     // --- Best-selling categories --------------------------------------------
     const bestCanvas = document.getElementById('bestCategoryChart');
     if (bestCanvas) {
-        if (!data.bestCategoryLabels || data.bestCategoryLabels.length === 0) {
+        if (!hasData(data.bestCategoryLabels, data.bestCategoryData)) {
             showEmpty(bestCanvas, 'bi-bag', 'No sales yet for this period.');
         } else {
             new Chart(bestCanvas.getContext('2d'), {
@@ -139,7 +146,7 @@
     // --- Peak hours --------------------------------------------------------
     const peakCanvas = document.getElementById('peakHourChart');
     if (peakCanvas) {
-        if (!data.peakHourLabels || data.peakHourLabels.length === 0) {
+        if (!hasData(data.peakHourLabels, data.peakHourData)) {
             showEmpty(peakCanvas, 'bi-clock', 'No orders yet for this period.');
         } else {
             new Chart(peakCanvas.getContext('2d'), {
