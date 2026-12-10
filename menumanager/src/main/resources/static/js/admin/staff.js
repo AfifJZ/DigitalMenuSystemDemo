@@ -4,9 +4,8 @@
    by populating the form fields with the chosen item's data attributes.
    ========================================================================== */
 function resetStaffModal() {
-    document.querySelector('#addItemModal .modal-title').innerHTML =
-        '<i class="bi bi-plus-circle me-2"></i>Add New Item';
-    document.querySelector('#addItemModal button[type="submit"]').innerText = 'Save Item';
+    document.querySelector('#addItemModal .modal-title').textContent = 'Add item';
+    document.querySelector('#addItemModal button[type="submit"]').innerText = 'Save item';
     document.getElementById('id').value = '';
     document.getElementById('name').value = '';
     document.getElementById('category').value = '';
@@ -18,9 +17,8 @@ function resetStaffModal() {
 }
 
 function populateStaffModal(button) {
-    document.querySelector('#addItemModal .modal-title').innerHTML =
-        '<i class="bi bi-pencil-square me-2"></i>Edit Item';
-    document.querySelector('#addItemModal button[type="submit"]').innerText = 'Update Item';
+    document.querySelector('#addItemModal .modal-title').textContent = 'Edit item';
+    document.querySelector('#addItemModal button[type="submit"]').innerText = 'Update item';
 
     document.getElementById('id').value          = button.getAttribute('data-id');
     document.getElementById('name').value        = button.getAttribute('data-name');

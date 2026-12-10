@@ -16,6 +16,7 @@
                 icon.classList.add('bi-eye-fill');
             }
             btn.title = 'Hide password';
+            btn.setAttribute('aria-label', 'Hide password');
         } else {
             input.type = 'password';
             if (icon) {
@@ -23,6 +24,7 @@
                 icon.classList.add('bi-eye-slash-fill');
             }
             btn.title = 'Show password';
+            btn.setAttribute('aria-label', 'Show password');
         }
     };
 

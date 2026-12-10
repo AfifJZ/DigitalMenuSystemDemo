@@ -3,9 +3,31 @@
    Printable QR code sheet (/manage/qr).
    ========================================================================== */
 
-.qr-card img { width: 180px; height: 180px; }
+.qr-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+}
+.qr-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    text-align: center;
+}
+.qr-card h2 { font-size: 1.1rem; font-weight: 800; margin: 0 0 10px; }
+.qr-card img { width: 100%; max-width: 180px; height: auto; aspect-ratio: 1; }
+
+@media (max-width: 575.98px) {
+    .qr-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .qr-card { padding: 10px; }
+}
 
 @media print {
     .no-print { display: none !important; }
-    .qr-card { break-inside: avoid; page-break-inside: avoid; }
+    body.admin { background: #fff; }
+    .admin-main { padding: 0; }
+    .qr-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .qr-card { break-inside: avoid; page-break-inside: avoid; border-color: #999; }
+    .qr-card img { border: 0; }
 }

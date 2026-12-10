@@ -3,110 +3,114 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Import Menu</title>
-    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <title>Import menu</title>
+    <th:block th:replace="~{fragments/head :: adminAssets}"></th:block>
 </head>
-<body class="bg-light">
+<body class="admin">
 
     <div th:replace="~{fragments/admin-navbar :: adminNav('branches')}"></div>
     <div th:replace="~{fragments/admin-branch-bar :: branchBar}"></div>
 
-    <div class="container my-4">
-        <a th:href="@{/manage/branch/{id}(id=${targetBranch.id})}" class="text-decoration-none small fw-bold">
-            <i class="bi bi-arrow-left me-1"></i>Back to branch
-        </a>
-        <h3 class="fw-bold mt-2 mb-1">
-            <i class="bi bi-download text-primary me-2"></i>Import menu items
-        </h3>
-        <p class="text-muted">
-            Copy items from another branch <strong>in your organization</strong> into
-            <strong th:text="${targetBranch.name}">Branch</strong>
-            (<span th:text="${targetMenuCount}">0</span> items currently).
-        </p>
-
-        <div th:if="${success}" class="alert alert-success py-2" th:text="${success}"></div>
-        <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}"></div>
-
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-body">
-                <form method="get" th:action="@{/manage/branch/{id}/menu-import(id=${targetBranch.id})}" class="row g-3 align-items-end">
-                    <div class="col-md-8">
-                        <label class="form-label fw-bold small">Import from branch</label>
-                        <select class="form-select" name="sourceBranchId" required onchange="this.form.submit()">
-                            <option value="" disabled th:selected="${selectedSourceBranchId == null}">Choose a branch…</option>
-                            <option th:each="b : ${sourceBranches}" th:value="${b.id}" th:text="${b.name}"
-                                    th:selected="${selectedSourceBranchId != null and selectedSourceBranchId == b.id}">Branch</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <button type="submit" class="btn btn-outline-primary w-100 fw-bold">Load items</button>
-                    </div>
-                </form>
-                <p th:if="${#lists.isEmpty(sourceBranches)}" class="text-muted small mb-0 mt-3">
-                    You need at least one other branch in your organization to import from.
-                </p>
+    <main id="main" class="admin-main" tabindex="-1">
+        <div class="admin-container">
+            <a th:href="@{/manage/branch/{id}(id=${targetBranch.id})}" class="back-link">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>Back to branch
+            </a>
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">Import menu items</h1>
+                    <p class="page-sub">
+                        Copy dishes from another of your branches into
+                        <strong th:text="${targetBranch.name}">Branch</strong>,
+                        which has <span th:text="${targetMenuCount}">0</span> items now.
+                    </p>
+                </div>
             </div>
-        </div>
 
-        <div th:if="${sourceMenuItems != null}" class="card shadow-sm border-0">
-            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-                <span>
-                    Items from <span th:text="${sourceBranch.name}">Source</span>
-                </span>
-                <span class="badge bg-secondary" th:text="${#lists.size(sourceMenuItems)} + ' items'">0</span>
+            <div th:if="${success}" class="alert alert-success py-2" role="status" th:text="${success}"></div>
+            <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
+
+            <div class="card mb-4">
+                <div class="card-body">
+                    <form method="get" th:action="@{/manage/branch/{id}/menu-import(id=${targetBranch.id})}" class="row g-3 align-items-end">
+                        <div class="col-md-8">
+                            <label class="form-label" for="sourceBranchSelect">Copy from</label>
+                            <select class="form-select" id="sourceBranchSelect" name="sourceBranchId" required onchange="this.form.submit()">
+                                <option value="" disabled th:selected="${selectedSourceBranchId == null}">Choose a branch…</option>
+                                <option th:each="b : ${sourceBranches}" th:value="${b.id}" th:text="${b.name}"
+                                        th:selected="${selectedSourceBranchId != null and selectedSourceBranchId == b.id}">Branch</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-outline-primary w-100">Show items</button>
+                        </div>
+                    </form>
+                    <p th:if="${#lists.isEmpty(sourceBranches)}" class="text-muted small mb-0 mt-3">
+                        You need at least one other branch to import from.
+                    </p>
+                </div>
             </div>
-            <div class="card-body">
+
+            <section th:if="${sourceMenuItems != null}" class="card" aria-labelledby="sourceItemsTitle">
+                <div class="card-head">
+                    <h2 class="card-title-sm" id="sourceItemsTitle">Items from <span th:text="${sourceBranch.name}">Source</span></h2>
+                    <span class="chip" th:text="${#lists.size(sourceMenuItems)} + ' items'">0 items</span>
+                </div>
                 <form th:action="@{/manage/branch/{id}/menu-import(id=${targetBranch.id})}" method="post" id="importForm">
                     <input type="hidden" name="sourceBranchId" th:value="${selectedSourceBranchId}">
 
-                    <div th:if="${#lists.isEmpty(sourceMenuItems)}" class="text-muted text-center py-4">
-                        This branch has no menu items yet.
+                    <div th:if="${#lists.isEmpty(sourceMenuItems)}" class="card-body">
+                        <div class="empty-panel">This branch has no menu items yet.</div>
                     </div>
 
-                    <div th:unless="${#lists.isEmpty(sourceMenuItems)}" class="table-responsive mb-3">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
+                    <div th:unless="${#lists.isEmpty(sourceMenuItems)}" class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
                                 <tr>
-                                    <th style="width: 3rem;">
-                                        <input type="checkbox" class="form-check-input" id="selectAll" checked>
+                                    <th scope="col" style="width: 3rem;">
+                                        <input type="checkbox" class="form-check-input" id="selectAll" checked aria-label="Select all items">
                                     </th>
-                                    <th>Name</th>
-                                    <th>Category</th>
-                                    <th>Price</th>
-                                    <th>Status</th>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col" class="text-end">Price</th>
+                                    <th scope="col">Status</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr th:each="item : ${sourceMenuItems}">
                                     <td>
                                         <input type="checkbox" class="form-check-input item-check" name="itemIds"
-                                               th:value="${item.id}" checked>
+                                               th:value="${item.id}" checked th:attr="aria-label='Import ' + ${item.name}">
                                     </td>
-                                    <td class="fw-bold" th:text="${item.name}">Item</td>
+                                    <td class="fw-semibold" th:text="${item.name}">Item</td>
                                     <td th:text="${item.category}">Cat</td>
-                                    <td th:text="'RM ' + ${#numbers.formatDecimal(item.price, 1, 2)}">RM 0</td>
-                                    <td><span class="badge bg-secondary" th:text="${item.status}">AVAILABLE</span></td>
+                                    <td class="text-end num" th:text="'RM ' + ${#numbers.formatDecimal(item.price, 1, 2)}">RM 0</td>
+                                    <td><span class="chip"
+                                              th:classappend="${item.status == 'AVAILABLE' ? 'chip-ok' : (item.status == 'PAUSED' ? 'chip-warn' : 'chip-bad')}"
+                                              th:text="${item.status == 'AVAILABLE' ? 'Available' : (item.status == 'PAUSED' ? 'Paused' : (item.status == 'SOLD_OUT' ? 'Sold out' : (item.status == 'UNAVAILABLE' ? 'Not available' : item.status)))}">Available</span></td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
 
-                    <div class="d-flex flex-column flex-md-row gap-2" th:unless="${#lists.isEmpty(sourceMenuItems)}">
-                        <button type="submit" name="importMode" value="selected" class="btn btn-primary fw-bold">
-                            <i class="bi bi-check2-square me-1"></i>Import selected items
-                        </button>
-                        <button type="submit" name="importMode" value="all" class="btn btn-outline-primary fw-bold"
-                                onclick="return confirm('Import ALL items from this branch?');">
-                            <i class="bi bi-collection me-1"></i>Import all items
-                        </button>
+                    <div class="card-body border-top">
+                        <div class="d-flex flex-column flex-md-row gap-2" th:unless="${#lists.isEmpty(sourceMenuItems)}">
+                            <button type="submit" name="importMode" value="selected" class="btn btn-primary">
+                                Import selected items
+                            </button>
+                            <button type="submit" name="importMode" value="all" class="btn btn-outline-primary"
+                                    onclick="return confirm('Import ALL items from this branch?');">
+                                Import all items
+                            </button>
+                        </div>
+                        <p class="text-muted small mt-3 mb-0">
+                            Dishes with a name that already exists on this branch are skipped.
+                        </p>
                     </div>
                 </form>
-                <p class="text-muted small mt-3 mb-0">
-                    Duplicate names already on the target branch are skipped automatically.
-                </p>
-            </div>
+            </section>
         </div>
-    </div>
+    </main>
 
     <th:block th:replace="~{fragments/head :: bootstrapJs}"></th:block>
     <script src="/js/admin/menu-import.js"></script>

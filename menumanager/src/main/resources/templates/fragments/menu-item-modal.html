@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+    Add / edit dish dialog, shared by /staff and /manage/branch/{id}.
+    staff.js switches it between add and edit mode. Pass the branch id
+    when an owner edits a branch's menu, or null for branch staff.
+-->
+<div th:fragment="itemModal(targetBranchId)" class="modal fade" id="addItemModal" tabindex="-1"
+     aria-labelledby="addItemModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="addItemModalTitle">Add item</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form th:action="@{/staff/save}" th:object="${newItem}" method="post" enctype="multipart/form-data">
+                <input type="hidden" th:field="*{id}">
+                <input th:if="${targetBranchId != null}" type="hidden" name="branchId" th:value="${targetBranchId}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="name">Name</label>
+                        <input type="text" class="form-control" th:field="*{name}" required>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="category">Category</label>
+                            <input type="text" class="form-control" th:field="*{category}" placeholder="For example: Mains">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="price">Price (RM)</label>
+                            <input type="number" step="0.01" class="form-control" th:field="*{price}" required
+                                   inputmode="decimal"
+                                   onblur="if(this.value){this.value = parseFloat(this.value).toFixed(2);}">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="description">Description</label>
+                        <textarea class="form-control" th:field="*{description}" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="imageFile">Photo</label>
+                        <input type="file" class="form-control" id="imageFile" name="imageFile" accept="image/*"
+                               aria-describedby="imageFileHelp" onchange="window.handleImagePreview(this)">
+                        <div class="form-text" id="imageFileHelp">
+                            Upload a photo, or paste an image link below. Only use photos you took or may use,
+                            and that show the real dish.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="imageUrl">Image link (optional)</label>
+                        <input type="text" class="form-control" th:field="*{imageUrl}" placeholder="https://example.com/image.jpg">
+                    </div>
+                    <div id="imagePreviewContainer" style="display: none;">
+                        <img id="imagePreview" src="" alt="Preview of the chosen photo" class="img-preview">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

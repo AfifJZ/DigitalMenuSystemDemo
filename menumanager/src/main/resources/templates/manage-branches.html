@@ -4,87 +4,85 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Branches</title>
-    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <th:block th:replace="~{fragments/head :: adminAssets}"></th:block>
 </head>
-<body class="bg-light">
+<body class="admin">
 
     <div th:replace="~{fragments/admin-navbar :: adminNav('branches')}"></div>
     <div th:replace="~{fragments/admin-branch-bar :: branchBar}"></div>
 
-    <div class="container my-4">
-        <div th:if="${success}" class="alert alert-success py-2" th:text="${success}"></div>
-        <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}"></div>
+    <main id="main" class="admin-main" tabindex="-1">
+        <div class="admin-container">
+            <div th:if="${success}" class="alert alert-success py-2" role="status" th:text="${success}"></div>
+            <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
 
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-            <div>
-                <h3 class="fw-bold mb-1"><i class="bi bi-building text-primary me-2"></i>Branches</h3>
-                <p class="text-muted mb-0 small">Manage location, tables, QR codes, and branch login passwords.</p>
-            </div>
-            <div>
-                <a href="/manage/setup" class="btn btn-primary fw-bold">
-                    <i class="bi bi-plus-lg me-1"></i>Add branch
-                </a>
-            </div>
-        </div>
-
-        <div class="row g-4" th:if="${!branches.isEmpty()}">
-            <div class="col-12 col-md-6 col-lg-4" th:each="b : ${branches}">
-                <div class="card shadow-sm border-0 h-100">
-                    <div class="card-body">
-                        <h5 class="fw-bold" th:text="${b.name}">Branch</h5>
-                        <p class="text-muted small mb-2"><i class="bi bi-geo-alt me-1"></i><span th:text="${b.location}">Location</span></p>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-secondary-subtle text-secondary" th:id="'tableCount-' + ${b.id}" th:text="${b.tableCount} + ' tables'">0 tables</span>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" th:data-branch-id="${b.id}" th:data-tables="${b.tableCount}"
-                                    onclick="window.editTableCount(this)">
-                                <i class="bi bi-pencil"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="card-footer bg-white border-0 pt-0">
-                        <div class="d-grid gap-2">
-                            <a th:href="@{/manage/branch/{id}(id=${b.id})}" class="btn btn-outline-primary btn-sm fw-bold">
-                                <i class="bi bi-sliders me-1"></i>View details
-                            </a>
-                            <button type="button" class="btn btn-outline-danger btn-sm fw-bold delete-branch-btn"
-                                    th:attr="data-branch-id=${b.id},data-branch-name=${b.name}"
-                                    onclick="window.showDeleteBranchModal(this)">
-                                <i class="bi bi-trash me-1"></i>Delete branch
-                            </button>
-                        </div>
-                    </div>
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">Branches</h1>
+                    <p class="page-sub">Location, tables, QR codes and branch sign-in for each of your outlets.</p>
+                </div>
+                <div class="page-actions">
+                    <a href="/manage/setup" class="btn btn-primary">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add branch
+                    </a>
                 </div>
             </div>
-        </div>
 
-        <div th:if="${branches.isEmpty()}" class="text-center py-5 text-muted">
-            <i class="bi bi-building fs-1"></i>
-            <p class="mt-3 mb-0">No branches configured yet.</p>
-            <a href="/manage/setup" class="btn btn-primary mt-3">Set up first branch</a>
+            <div class="row g-4" th:if="${!branches.isEmpty()}">
+                <div class="col-12 col-md-6 col-xl-4" th:each="b : ${branches}">
+                    <article class="card branch-card h-100">
+                        <div class="card-body">
+                            <h2 class="branch-name" th:text="${b.name}">Branch</h2>
+                            <p class="branch-loc"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><span th:text="${b.location}">Location</span></p>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="chip" th:id="'tableCount-' + ${b.id}" th:text="${b.tableCount} + ' tables'">0 tables</span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary btn-icon" th:data-branch-id="${b.id}" th:data-tables="${b.tableCount}"
+                                        th:attr="aria-label='Change number of tables for ' + ${b.name}" title="Change number of tables"
+                                        onclick="window.editTableCount(this)">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-footer">
+                            <a th:href="@{/manage/branch/{id}(id=${b.id})}" class="btn btn-outline-primary btn-sm">
+                                Open branch
+                            </a>
+                            <button type="button" class="btn btn-outline-danger btn-sm delete-branch-btn"
+                                    th:attr="data-branch-id=${b.id},data-branch-name=${b.name}"
+                                    onclick="window.showDeleteBranchModal(this)">
+                                <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete
+                            </button>
+                        </div>
+                    </article>
+                </div>
+            </div>
+
+            <div th:if="${branches.isEmpty()}" class="empty-panel">
+                <i class="bi bi-shop empty-icon" aria-hidden="true"></i>
+                <p class="empty-title">No branches yet</p>
+                <p>Set up your first branch to get its menu and QR codes.</p>
+                <a href="/manage/setup" class="btn btn-primary">Set up first branch</a>
+            </div>
         </div>
-    </div>
+    </main>
 
     <!-- Modal for editing table count -->
     <div class="modal fade" id="editTableModal" tabindex="-1" aria-labelledby="editTableModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editTableModalLabel">Edit table count</h5>
+                    <h2 class="modal-title" id="editTableModalLabel">Number of tables</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="tableCountForm" method="post">
                     <div class="modal-body">
-                        <div class="mb-3">
-                            <label for="newTableCount" class="form-label fw-bold">Number of tables</label>
-                            <input type="number" class="form-control" id="newTableCount" min="1" max="500" required>
-                            <small class="form-text text-muted">Updating this changes how many table QR codes are generated.</small>
-                        </div>
+                        <label for="newTableCount" class="form-label">Number of tables</label>
+                        <input type="number" class="form-control" id="newTableCount" min="1" max="500" required>
+                        <div class="form-text">This sets how many table QR codes are made.</div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary fw-bold">
-                            <i class="bi bi-check-lg me-1"></i>Save changes
-                        </button>
+                        <button type="submit" class="btn btn-primary">Save changes</button>
                     </div>
                 </form>
             </div>
@@ -95,46 +93,42 @@
     <div class="modal fade" id="deleteBranchModal" tabindex="-1" aria-labelledby="deleteBranchModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
-                <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title" id="deleteBranchModalLabel">
-                        <i class="bi bi-exclamation-triangle me-2"></i>Delete Branch
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <div class="modal-header">
+                    <h2 class="modal-title" id="deleteBranchModalLabel">Delete branch</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="deleteBranchForm" method="post">
                     <div class="modal-body">
-                        <div class="alert alert-danger" role="alert">
-                            <strong>Warning:</strong> You are about to delete
-                            <strong id="deleteBranchNameDisplay"></strong>.
-                            This cannot be undone. All data for this branch will be permanently deleted.
+                        <div class="notice notice-bad mb-3" role="note">
+                            <strong>This cannot be undone.</strong> You are about to delete
+                            <strong id="deleteBranchNameDisplay"></strong> and all of its data.
                         </div>
 
                         <div class="mb-3">
-                            <label for="branchNameConfirm" class="form-label fw-bold">Confirm branch name</label>
+                            <label for="branchNameConfirm" class="form-label">Type the branch name to confirm</label>
                             <input type="text" class="form-control" id="branchNameConfirm" name="branchNameConfirm"
-                                   required autocomplete="off" placeholder="Type the branch name exactly">
-                            <div class="form-text">Type the branch name above to confirm deletion.</div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="branchPassword" class="form-label fw-bold">Branch password</label>
-                            <input type="password" class="form-control" id="branchPassword" name="branchPassword"
                                    required autocomplete="off">
-                            <div class="form-text">Enter the branch login password to verify deletion.</div>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Download Report Before Deleting</label>
-                            <p class="small text-muted mb-2">Download the latest sales report for this branch before deletion:</p>
-                            <a id="downloadReportLink" href="#" class="btn btn-outline-primary btn-sm" target="_blank">
-                                <i class="bi bi-download me-1"></i>Download Sales Report (CSV)
+                            <label for="branchPassword" class="form-label">Branch password</label>
+                            <input type="password" class="form-control" id="branchPassword" name="branchPassword"
+                                   required autocomplete="off" aria-describedby="branchPasswordHelp">
+                            <div class="form-text" id="branchPasswordHelp">The password branch staff use to sign in.</div>
+                        </div>
+
+                        <div>
+                            <p class="form-label mb-1">Keep a copy first</p>
+                            <p class="small text-muted mb-2">Download this branch's sales report before you delete it.</p>
+                            <a id="downloadReportLink" href="#" class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">
+                                <i class="bi bi-download me-1" aria-hidden="true"></i>Download sales report (CSV)
                             </a>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-danger fw-bold">
-                            <i class="bi bi-trash me-1"></i>Delete Branch Permanently
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete branch
                         </button>
                     </div>
                 </form>

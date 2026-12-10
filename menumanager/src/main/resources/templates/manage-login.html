@@ -20,26 +20,26 @@
 <body class="auth-page">
 
     <main class="auth-main">
-        <div class="card auth-card w-100">
-            <div class="card-body p-4 p-md-5">
-                <div class="text-center mb-4">
-                    <img src="/favicon.svg" alt="" width="48" height="48">
-                    <h1 class="h3 fw-bold mt-2 mb-1">Staff portal</h1>
-                    <p class="text-body-secondary small mb-0">Sign in to manage your menu, kitchen and billing.</p>
+        <p class="auth-brand mb-0"><img src="/favicon.svg" alt="" width="32" height="32">Digital Menu</p>
+        <div class="card auth-card">
+            <div class="card-body">
+                <div class="auth-head">
+                    <h1 class="auth-title">Staff sign in</h1>
+                    <p class="auth-sub">Manage your menu, kitchen and billing.</p>
                 </div>
 
                 <div th:if="${success}" class="alert alert-success py-2" role="status" th:text="${success}"></div>
                 <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
 
-                <ul class="nav nav-pills nav-fill mb-4" role="tablist">
+                <ul class="nav auth-switch" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold" th:classappend="${activeTab != 'register'} ? ' active' : ''"
+                        <button class="nav-link" th:classappend="${activeTab != 'register'} ? ' active' : ''"
                                 id="login-tab" data-bs-toggle="pill" data-bs-target="#login-panel" type="button"
                                 role="tab" aria-controls="login-panel"
                                 th:attr="aria-selected=${activeTab != 'register'}">Sign in</button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold" th:classappend="${activeTab == 'register'} ? ' active' : ''"
+                        <button class="nav-link" th:classappend="${activeTab == 'register'} ? ' active' : ''"
                                 id="register-tab" data-bs-toggle="pill" data-bs-target="#register-panel" type="button"
                                 role="tab" aria-controls="register-panel"
                                 th:attr="aria-selected=${activeTab == 'register'}">Register</button>
@@ -51,14 +51,14 @@
                          id="login-panel" role="tabpanel" aria-labelledby="login-tab">
                         <form action="/manage/login" method="post">
                             <div class="mb-3">
-                                <label for="loginAccount" class="form-label fw-bold small">Organization or branch name</label>
+                                <label for="loginAccount" class="form-label">Organization or branch name</label>
                                 <input type="text" class="form-control" id="loginAccount" name="accountName" required
                                        autocomplete="username" aria-describedby="loginAccountHelp"
                                        th:value="${accountName}">
                                 <div class="form-text" id="loginAccountHelp">Owners use the organization name. Branch staff use the branch name.</div>
                             </div>
                             <div class="mb-3">
-                                <label for="loginPassword" class="form-label fw-bold small">Password</label>
+                                <label for="loginPassword" class="form-label">Password</label>
                                 <input type="password" class="form-control" id="loginPassword" name="password" required minlength="4"
                                        autocomplete="current-password">
                             </div>
@@ -73,23 +73,23 @@
                          id="register-panel" role="tabpanel" aria-labelledby="register-tab">
                         <form action="/manage/register" method="post" id="registerForm">
                             <div class="mb-3">
-                                <label for="regOrg" class="form-label fw-bold small">Organization name</label>
+                                <label for="regOrg" class="form-label">Organization name</label>
                                 <input type="text" class="form-control" id="regOrg" name="organizationName" required autocomplete="organization">
                             </div>
                             <div class="mb-3">
-                                <label for="regEmail" class="form-label fw-bold small">Email</label>
+                                <label for="regEmail" class="form-label">Email</label>
                                 <input type="email" class="form-control" id="regEmail" name="email" required autocomplete="email"
                                        aria-describedby="regEmailHelp">
                                 <div class="form-text" id="regEmailHelp">Used only for account notices and password resets.</div>
                             </div>
                             <div class="mb-3">
-                                <label for="regPassword" class="form-label fw-bold small">Password</label>
+                                <label for="regPassword" class="form-label">Password</label>
                                 <input type="password" class="form-control" name="password" id="regPassword" required minlength="6"
                                        autocomplete="new-password" aria-describedby="regPasswordHelp">
                                 <div class="form-text" id="regPasswordHelp">At least 6 characters.</div>
                             </div>
                             <div class="mb-3">
-                                <label for="regConfirmPassword" class="form-label fw-bold small">Confirm password</label>
+                                <label for="regConfirmPassword" class="form-label">Confirm password</label>
                                 <input type="password" class="form-control" name="confirmPassword" id="regConfirmPassword" required minlength="6"
                                        autocomplete="new-password">
                             </div>

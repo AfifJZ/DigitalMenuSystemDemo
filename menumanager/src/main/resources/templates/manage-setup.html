@@ -3,64 +3,65 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Branch Setup - Manager Portal</title>
-    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <title>Set up a branch</title>
+    <th:block th:replace="~{fragments/head :: adminAssets}"></th:block>
 </head>
-<body class="bg-light">
+<body class="admin">
 
     <div th:replace="~{fragments/admin-navbar :: adminNav('setup')}"></div>
 
-    <div class="container my-5">
-        <div class="row justify-content-center">
-            <div class="col-12 col-md-8 col-lg-6">
-                <div class="card shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <h4 class="fw-bold mb-1">Configure Branch <span th:text="${branchNumber}">1</span></h4>
-                        <p class="text-muted small mb-4">
-                            Organization: <strong th:text="${organizationName}">Org</strong>
-                            <span aria-hidden="true">|</span>
-                            <span th:text="${branchesConfigured}">0</span> of <span th:text="${branchLimit}">1</span> branches configured
-                        </p>
+    <main id="main" class="admin-main" tabindex="-1">
+        <div class="admin-container is-form">
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">Set up branch <span th:text="${branchNumber}">1</span></h1>
+                    <p class="page-sub">
+                        <strong th:text="${organizationName}">Org</strong>
+                        <span aria-hidden="true">&middot;</span>
+                        <span th:text="${branchesConfigured}">0</span> of <span th:text="${branchLimit}">1</span> branches set up
+                    </p>
+                </div>
+            </div>
 
-                        <div th:if="${success}" class="alert alert-success py-2" th:text="${success}"></div>
-                        <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}"></div>
+            <div th:if="${success}" class="alert alert-success py-2" role="status" th:text="${success}"></div>
+            <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
 
-                        <p class="small text-secondary mb-3">
-                            Enter details for this premise. Staff at this branch can log in later using the branch name and password you set here.
-                        </p>
+            <div class="card">
+                <div class="card-body p-4">
+                    <p class="text-muted small mb-4">
+                        Branch staff sign in with the branch name and the password you set here.
+                    </p>
 
-                        <form action="/manage/setup" method="post">
-                            <div class="mb-3">
-                                <label class="form-label fw-bold small">Branch Name</label>
-                                <input type="text" class="form-control" name="branchName" required placeholder="e.g. Downtown">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-bold small">Location</label>
-                                <input type="text" class="form-control" name="location" required placeholder="Address or area">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-bold small">Number of Tables</label>
-                                <input type="number" class="form-control" name="tableCount" min="1" max="500" value="10" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-bold small">Branch Password</label>
-                                <input type="password" class="form-control" name="password" id="branchPassword" required minlength="4"
-                                       autocomplete="new-password" placeholder="Used for branch-level login">
-                            </div>
-                            <div class="mb-4">
-                                <label class="form-label fw-bold small">Confirm branch password</label>
-                                <input type="password" class="form-control" name="confirmPassword" id="branchConfirmPassword" required minlength="4"
-                                       autocomplete="new-password">
-                            </div>
-                            <button type="submit" class="btn btn-primary w-100 fw-bold">
-                                <i class="bi bi-check-circle me-1"></i> Save Branch
-                            </button>
-                        </form>
-                    </div>
+                    <form action="/manage/setup" method="post">
+                        <div class="mb-3">
+                            <label class="form-label" for="setupBranchName">Branch name</label>
+                            <input type="text" class="form-control" id="setupBranchName" name="branchName" required placeholder="For example: Downtown">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="setupLocation">Location</label>
+                            <input type="text" class="form-control" id="setupLocation" name="location" required placeholder="Address or area">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="setupTables">Number of tables</label>
+                            <input type="number" class="form-control" id="setupTables" name="tableCount" min="1" max="500" value="10" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="branchPassword">Branch password</label>
+                            <input type="password" class="form-control" name="password" id="branchPassword" required minlength="4"
+                                   autocomplete="new-password" aria-describedby="branchPasswordHelp">
+                            <div class="form-text" id="branchPasswordHelp">At least 4 characters. Staff at this branch use it to sign in.</div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label" for="branchConfirmPassword">Confirm branch password</label>
+                            <input type="password" class="form-control" name="confirmPassword" id="branchConfirmPassword" required minlength="4"
+                                   autocomplete="new-password">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Save branch</button>
+                    </form>
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 
     <th:block th:replace="~{fragments/head :: bootstrapJs}"></th:block>
     <script src="/js/admin/setup.js"></script>

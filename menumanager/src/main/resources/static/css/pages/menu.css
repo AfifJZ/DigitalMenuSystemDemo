@@ -44,6 +44,7 @@ body.customer { padding-bottom: 96px; }
     text-decoration: none;
     font-weight: 600;
     font-size: 0.9rem;
+    transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
 .category-nav a:hover { border-color: var(--brand); }
 .category-nav a.active {

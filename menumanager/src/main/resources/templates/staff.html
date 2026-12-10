@@ -3,137 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Menu - Staff</title>
-    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <title>Menu - Staff</title>
+    <th:block th:replace="~{fragments/head :: adminAssets}"></th:block>
 </head>
-<body class="bg-light">
+<body class="admin">
 
     <div th:replace="~{fragments/admin-navbar :: adminNav('staff')}"></div>
-
     <div th:replace="~{fragments/admin-branch-bar :: branchBar}"></div>
 
-    <div class="container my-5">
-        <div class="row">
-            <div class="col-12">
-                <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white text-dark d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 py-3">
-                        <div>
-                            <h5 class="mb-0 fw-bold"><i class="bi bi-list-ul me-2"></i>Branch Menu</h5>
-                            <small class="text-muted" th:if="${managerSession != null and managerSession.branchName != null}">
-                                <span th:text="${managerSession.branchName}">Branch</span>:
-                                <span th:text="${menuItemCount}">0</span> item(s), independent per branch
-                            </small>
-                        </div>
-                        <div class="d-flex gap-2">
-                            <a th:if="${canImportMenu}" th:href="${importMenuUrl}" class="btn btn-outline-primary fw-bold">
-                                <i class="bi bi-download me-1"></i> Import
-                            </a>
-                            <button type="button" class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#addItemModal" onclick="window.resetStaffModal()">
-                                <i class="bi bi-plus-circle me-1"></i> Add Item
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Image</th>
-                                    <th>Name</th>
-                                    <th>Category</th>
-                                    <th>Price</th>
-                                    <th>Status</th>
-                                    <th class="text-end pe-4">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr th:each="item : ${menuItems}">
-                                    <td>
-                                        <img th:src="${item.imageUrl != null and !item.imageUrl.isEmpty()} ? ${item.imageUrl} : '/img/menu-placeholder.svg'"
-                                             class="rounded shadow-sm" style="width: 60px; height: 60px; object-fit: cover;" th:alt="${item.name}">
-                                    </td>
-                                    <td class="fw-bold" th:text="${item.name}">Burger</td>
-                                    <td><span class="badge bg-secondary" th:text="${item.category}">Mains</span></td>
-                                    <td th:text=" 'RM ' + ${#numbers.formatDecimal(item.price, 1, 2)} ">RM 0.00</td>
-
-                                    <td>
-                                        <span class="badge"
-                                              th:classappend="${item.status == 'AVAILABLE' ? 'bg-success' : (item.status == 'PAUSED' ? 'bg-warning text-dark' : 'bg-danger')}"
-                                              th:text="${item.status}">AVAILABLE</span>
-                                    </td>
-
-                                    <td class="text-end pe-3">
-                                        <div class="dropdown d-inline-block me-1">
-                                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle fw-bold" type="button" data-bs-toggle="dropdown">
-                                                Status
-                                            </button>
-                                            <ul class="dropdown-menu shadow-sm">
-                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="PAUSED"><button type="submit" class="dropdown-item text-warning fw-bold"><i class="bi bi-pause-circle me-2"></i>Paused</button></form></li>
-                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="SOLD_OUT"><button type="submit" class="dropdown-item text-danger fw-bold"><i class="bi bi-slash-circle me-2"></i>Sold Out</button></form></li>
-                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="UNAVAILABLE"><button type="submit" class="dropdown-item text-muted fw-bold"><i class="bi bi-x-circle me-2"></i>Not Available</button></form></li>
-                                                <li><hr class="dropdown-divider"></li>
-                                                <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="AVAILABLE"><button type="submit" class="dropdown-item text-success fw-bold"><i class="bi bi-check-circle me-2"></i>Available</button></form></li>
-                                            </ul>
-                                        </div>
-
-                                        <button class="btn btn-sm btn-outline-primary me-1"
-                                                data-bs-toggle="modal" data-bs-target="#addItemModal"
-                                                th:attr="data-id=${item.id}, data-name=${item.name}, data-category=${item.category}, data-price=${item.price}, data-desc=${item.description}, data-img=${item.imageUrl}"
-                                                onclick="window.populateStaffModal(this)" title="Edit Item">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
-                                        <form th:action="@{/staff/delete/{id}(id=${item.id})}" method="post" class="d-inline" onsubmit="return confirm('Delete this item?');"><button type="submit" class="btn btn-sm btn-outline-danger" th:attr="aria-label='Delete ' + ${item.name}"><i class="bi bi-trash" aria-hidden="true"></i></button></form>
-                                    </td>
-                                </tr>
-                            </tbody>
-                            </table>
-                        </div>
-                    </div>
+    <main id="main" class="admin-main" tabindex="-1">
+        <div class="admin-container">
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">Menu</h1>
+                    <p class="page-sub">Add dishes, change prices and mark items sold out. Changes show on the customer menu straight away.</p>
                 </div>
             </div>
-        </div>
-    </div>
 
-    <div class="modal fade" id="addItemModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle me-2"></i>Add New Item</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <form th:action="@{/staff/save}" th:object="${newItem}" method="post" enctype="multipart/form-data">
-                    <input type="hidden" th:field="*{id}"> 
-                    
-                    <div class="modal-body bg-light">
-                        <div class="mb-3"><label class="form-label text-secondary small fw-bold">Name</label><input type="text" class="form-control" th:field="*{name}" required></div>
-                        <div class="row">
-                            <div class="col-md-6 mb-3"><label class="form-label text-secondary small fw-bold">Category</label><input type="text" class="form-control" th:field="*{category}"></div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label text-secondary small fw-bold">Price (RM)</label>
-                                <input type="number" step="0.01" class="form-control" th:field="*{price}" required onblur="if(this.value){this.value = parseFloat(this.value).toFixed(2);}">
-                            </div>
-                        </div>
-                        <div class="mb-3"><label class="form-label text-secondary small fw-bold">Description</label><textarea class="form-control" th:field="*{description}" rows="2"></textarea></div>
-                        <div class="mb-3">
-                            <label class="form-label text-secondary small fw-bold">Image</label>
-                            <input type="file" class="form-control" name="imageFile" accept="image/*" onchange="window.handleImagePreview(this)">
-                            <div class="form-text">Only upload photos you took yourself or have permission to use. Avoid stock or AI-generated images that do not show the real dish.</div>
-                            <div class="form-text">Upload an image (PNG, JPG, etc.) <strong>or</strong> enter URL below</div>
-                        </div>
-                        <div class="mb-3"><label class="form-label text-secondary small fw-bold">Image URL (optional)</label><input type="text" class="form-control" th:field="*{imageUrl}" placeholder="https://example.com/image.jpg"></div>
-                        <div id="imagePreviewContainer" class="mb-3" style="display: none;">
-                            <img id="imagePreview" src="" alt="Preview" style="max-width: 200px; max-height: 200px;" class="border rounded">
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Save Item</button>
-                    </div>
-                </form>
-            </div>
+            <div th:replace="~{fragments/menu-table :: menuCard(${managerSession != null ? managerSession.branchName : null})}"></div>
         </div>
-    </div>
+    </main>
+
+    <div th:replace="~{fragments/menu-item-modal :: itemModal(null)}"></div>
 
     <th:block th:replace="~{fragments/head :: bootstrapJs}"></th:block>
     <script src="/js/admin/staff.js"></script>

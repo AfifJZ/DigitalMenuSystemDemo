@@ -1,52 +1,72 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<nav th:fragment="adminNav(active)" class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
-    <div class="container-fluid">
-        <a class="navbar-brand fw-bold" href="/staff"><i class="bi bi-gear-fill me-2"></i>Admin Panel</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#adminNavbar"
-                aria-controls="adminNavbar" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="adminNavbar">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item" th:if="${!organizationLevel}">
-                    <a class="nav-link" th:classappend="${active == 'staff'} ? ' active'" href="/staff">Menu</a>
-                </li>
-                <!-- Kitchen link: only for branch managers -->
-                <li class="nav-item" th:if="${!organizationLevel}">
-                    <a class="nav-link" th:classappend="${active == 'kitchen'} ? ' active'" href="/kitchen">Kitchen</a>
-                </li>
-                <!-- Billing link: only for branch managers -->
-                <li class="nav-item" th:if="${!organizationLevel}">
-                    <a class="nav-link" th:classappend="${active == 'billing'} ? ' active'" href="/billing">Billing</a>
-                </li>
-                <!-- Branches link: only for organization owners -->
-                <li class="nav-item" th:if="${organizationLevel}">
-                    <a class="nav-link" th:classappend="${active == 'branches'} ? ' active'" href="/manage/branches">Branches</a>
-                </li>
-                <!-- Dashboard link: shown to both but label differs based on role -->
-                <li class="nav-item">
-                    <a class="nav-link" th:classappend="${active == 'manage'} ? ' active'" href="/manage"
-                       th:text="${organizationLevel} ? 'Organization Overview' : 'Branch Dashboard'">Dashboard</a>
-                </li>
-                <!-- Profile link: only for organization owners -->
-                <li class="nav-item" th:if="${organizationLevel}">
-                    <a class="nav-link" th:classappend="${active == 'profile'} ? ' active'" href="/manage/profile">
-                        <i class="bi bi-person-circle me-1"></i>Profile
-                    </a>
-                </li>
-            </ul>
-            <a class="btn btn-outline-light btn-sm fw-bold"
-               th:if="${!organizationLevel}"
-               th:href="${managerSession?.branchId} ? '/customer?branch=' + ${managerSession.branchId} + '&table=0' : '/customer'"
-               target="_blank"
-               th:title="${managerSession?.branchId} ? 'View live menu (table 0, the counter QR)' : 'View live menu'">
-                <i class="bi bi-box-arrow-up-right me-1"></i> View Live Menu
-                <span th:if="${currentBranch}" class="ms-1 small opacity-75" th:text="'(' + ${currentBranch.name} + ')'"></span>
+<!--
+    Staff top navigation. Include with:
+    <div th:replace="~{fragments/admin-navbar :: adminNav('staff')}"></div>
+    The argument names the active section.
+-->
+<header th:fragment="adminNav(active)" class="admin-top">
+    <a href="#main" class="visually-hidden-focusable">Skip to content</a>
+    <nav class="navbar navbar-expand-lg admin-nav" data-bs-theme="dark" aria-label="Staff">
+        <div class="admin-container">
+            <a class="navbar-brand admin-brand" href="/staff">
+                <img src="/favicon.svg" alt="" width="28" height="28">
+                <span>Digital Menu</span>
+                <span class="admin-brand-tag">Staff</span>
             </a>
+            <button class="navbar-toggler ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#adminNavbar"
+                    aria-controls="adminNavbar" aria-expanded="false" aria-label="Open menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="adminNavbar">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item" th:if="${!organizationLevel}">
+                        <a class="nav-link" th:classappend="${active == 'staff'} ? ' active'"
+                           th:attr="aria-current=${active == 'staff'} ? 'page' : null" href="/staff">Menu</a>
+                    </li>
+                    <!-- Kitchen and billing: branch managers only -->
+                    <li class="nav-item" th:if="${!organizationLevel}">
+                        <a class="nav-link" th:classappend="${active == 'kitchen'} ? ' active'"
+                           th:attr="aria-current=${active == 'kitchen'} ? 'page' : null" href="/kitchen">Kitchen</a>
+                    </li>
+                    <li class="nav-item" th:if="${!organizationLevel}">
+                        <a class="nav-link" th:classappend="${active == 'billing'} ? ' active'"
+                           th:attr="aria-current=${active == 'billing'} ? 'page' : null" href="/billing">Billing</a>
+                    </li>
+                    <!-- Branches: organization owners only -->
+                    <li class="nav-item" th:if="${organizationLevel}">
+                        <a class="nav-link" th:classappend="${active == 'branches'} ? ' active'"
+                           th:attr="aria-current=${active == 'branches'} ? 'page' : null" href="/manage/branches">Branches</a>
+                    </li>
+                    <!-- Dashboard: both roles, label differs -->
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'manage'} ? ' active'"
+                           th:attr="aria-current=${active == 'manage'} ? 'page' : null" href="/manage"
+                           th:text="${organizationLevel} ? 'Overview' : 'Dashboard'">Dashboard</a>
+                    </li>
+                    <!-- Profile: organization owners only -->
+                    <li class="nav-item" th:if="${organizationLevel}">
+                        <a class="nav-link" th:classappend="${active == 'profile'} ? ' active'"
+                           th:attr="aria-current=${active == 'profile'} ? 'page' : null" href="/manage/profile">Profile</a>
+                    </li>
+                </ul>
+                <div class="admin-nav-actions">
+                    <a class="btn btn-on-dark btn-sm"
+                       th:if="${!organizationLevel}"
+                       th:href="${managerSession?.branchId} ? '/customer?branch=' + ${managerSession.branchId} + '&table=0' : '/customer'"
+                       target="_blank" rel="noopener"
+                       th:title="${managerSession?.branchId} ? 'Opens the live menu for table 0, the counter QR, in a new tab' : 'Opens the live menu in a new tab'">
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View live menu
+                        <span class="visually-hidden">(opens in a new tab)</span>
+                    </a>
+                    <a href="/manage/logout" class="btn btn-on-dark btn-sm">
+                        <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Sign out
+                    </a>
+                </div>
+            </div>
         </div>
-    </div>
-</nav>
+    </nav>
+</header>
 </body>
 </html>

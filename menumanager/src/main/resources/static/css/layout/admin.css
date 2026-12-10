@@ -1,0 +1,352 @@
+/* ==========================================================================
+   layout/admin.css
+   Staff side: top navigation, branch context bar, page headers and the
+   pieces used by the dashboard, menu, kitchen, billing and branch pages.
+   Loaded through fragments/head :: adminAssets.
+   ========================================================================== */
+
+body.admin { background: var(--paper); }
+
+/* One content width for the nav, the context bar and the page, so their
+   left edges line up. Form pages keep their content narrower inside it. */
+.admin-container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding-inline: 16px;
+}
+.admin-container.is-narrow > * { max-width: 820px; }
+.admin-container.is-form > * { max-width: 600px; }
+@media (min-width: 768px) { .admin-container { padding-inline: 24px; } }
+
+.admin-main { padding-block: 24px 48px; }
+@media (min-width: 992px) { .admin-main { padding-block: 32px 64px; } }
+
+/* ---------- Top navigation ---------- */
+.admin-nav {
+    --bs-navbar-padding-y: 0;
+    --bs-navbar-color: var(--on-brand-muted);
+    --bs-navbar-hover-color: #fff;
+    --bs-navbar-active-color: #fff;
+    --bs-navbar-toggler-border-color: rgba(255, 255, 255, 0.35);
+    --bs-navbar-toggler-focus-width: 0;
+    background: var(--brand);
+    color: #fff;
+}
+.admin-nav .admin-container { display: flex; flex-wrap: wrap; align-items: center; min-height: 60px; }
+.admin-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #fff !important;
+    font-weight: 700;
+    font-size: 1.05rem;
+    padding: 0;
+    margin-right: 28px;
+}
+.admin-brand img { border-radius: 6px; }
+.admin-brand-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--brand);
+    background: var(--accent-bright);
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+.admin-nav .navbar-toggler { padding: 8px 10px; min-height: 44px; }
+.admin-nav .navbar-toggler:focus-visible { outline: 3px solid var(--accent-bright); outline-offset: 2px; }
+.admin-nav .nav-link {
+    position: relative;
+    font-weight: 600;
+    font-size: 0.95rem;
+    padding: 18px 12px !important;
+}
+.admin-nav .nav-link.active::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--accent-bright);
+}
+.admin-nav a:focus-visible,
+.admin-nav .btn:focus-visible { outline-color: var(--accent-bright); }
+.admin-nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn-on-dark {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: rgba(255, 255, 255, 0.4);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: rgba(255, 255, 255, 0.1);
+    --bs-btn-hover-border-color: rgba(255, 255, 255, 0.7);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: rgba(255, 255, 255, 0.16);
+    --bs-btn-active-border-color: #fff;
+}
+
+/* Phone and tablet: links stack inside the collapsed menu. */
+@media (max-width: 991.98px) {
+    .admin-nav .navbar-collapse { padding-bottom: 14px; }
+    .admin-nav .nav-link { padding: 12px 4px !important; }
+    .admin-nav .nav-link.active::after { left: -12px; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
+    .admin-nav-actions { padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+}
+
+/* ---------- Branch context bar ---------- */
+.context-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+}
+.context-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 20px;
+    padding-block: 10px;
+}
+.context-where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-width: 0;
+}
+.context-org { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+.context-sep { color: #c9c2b6; }
+.context-branch { font-weight: 700; font-size: 1rem; }
+.context-meta { color: var(--muted); font-size: 0.875rem; }
+.context-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.context-actions form { display: flex; align-items: center; gap: 8px; }
+.context-actions label { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 0; }
+.context-actions .form-select { min-width: 190px; }
+.context-note { color: var(--muted); font-size: 0.85rem; }
+
+@media (max-width: 575.98px) {
+    .context-actions,
+    .context-actions form { width: 100%; }
+    .context-actions .form-select { flex: 1; min-width: 0; min-height: 44px; }
+    .context-actions > .btn { width: 100%; }
+}
+
+/* ---------- Page header ---------- */
+.page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.page-title {
+    font-size: 1.5rem;
+    font-weight: 750;
+    margin: 0;
+}
+.page-sub { color: var(--muted); margin: 4px 0 0; font-size: 0.95rem; }
+.page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.page-actions form { display: flex; align-items: center; gap: 8px; }
+.page-actions label { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 0; }
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    margin-bottom: 8px;
+    min-height: 32px;
+}
+.back-link:hover { color: var(--ink); }
+@media (min-width: 992px) { .page-title { font-size: 1.75rem; } }
+
+.section-title { font-size: 1.1rem; font-weight: 700; margin: 0 0 12px; }
+
+/* Card header with title on the left, actions on the right. */
+.card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+}
+.card-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Key/value rows (bank details, branch facts) ---------- */
+.kv {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 20px;
+    margin: 0;
+    padding: 14px 16px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
+    font-size: 0.925rem;
+}
+.kv dt { color: var(--muted); font-weight: 600; }
+.kv dd { margin: 0; }
+
+/* Tinted box inside a card. */
+.inset {
+    padding: 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+/* ---------- Dashboard ---------- */
+.chart-box { position: relative; height: 260px; }
+.chart-box.is-tall { height: 300px; }
+.rank { color: var(--muted); font-weight: 700; width: 2.5rem; }
+
+/* ---------- Menu table ---------- */
+.item-thumb {
+    width: 52px;
+    height: 52px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: #efe9df;
+}
+.menu-table td { vertical-align: middle; }
+.row-actions { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.row-actions form { display: inline; margin: 0; }
+.menu-table .num { white-space: nowrap; }
+
+/* Phones: each dish becomes a compact block instead of a wide table row,
+   so status and actions stay on screen without sideways scrolling. */
+@media (max-width: 767.98px) {
+    .menu-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .menu-table,
+    .menu-table tbody { display: block; }
+    .menu-table tr {
+        display: grid;
+        grid-template-columns: 52px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "img name  price"
+            "img cat   status"
+            "act act   act";
+        gap: 4px 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+    }
+    .menu-table tr:last-child { border-bottom: 0; }
+    .menu-table td { display: block; padding: 0 !important; border: 0; background: transparent; box-shadow: none; }
+    .menu-table td:nth-child(1) { grid-area: img; }
+    .menu-table td:nth-child(2) { grid-area: name; }
+    .menu-table td:nth-child(3) { grid-area: cat; }
+    .menu-table td:nth-child(4) { grid-area: price; }
+    .menu-table td:nth-child(5) { grid-area: status; justify-self: end; }
+    .menu-table td:nth-child(6) { grid-area: act; text-align: left !important; padding-top: 8px !important; }
+}
+
+.img-preview { max-width: 200px; max-height: 200px; border: 1px solid var(--line); border-radius: var(--radius); }
+
+/* ---------- Branch cards ---------- */
+.branch-card .card-body { display: flex; flex-direction: column; gap: 10px; }
+.branch-card .branch-name { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.branch-card .branch-loc { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.branch-card .card-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.branch-card .card-footer .btn:first-child { flex: 1; }
+
+/* ---------- Order tickets (kitchen and billing) ---------- */
+.ticket {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--brand);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+.ticket.is-preparing { border-top-color: var(--accent); }
+.ticket.is-refund    { border-top-color: #d4a017; }
+.ticket.is-cancelled { border-top-color: var(--bad); }
+.ticket.is-pending   { border-top-color: var(--accent); }
+.ticket-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 18px 10px;
+}
+.ticket-no { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: 0; }
+.ticket-time { color: var(--muted); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ticket-body { padding: 4px 18px 12px; flex: 1; }
+.ticket-foot { padding: 0 18px 18px; }
+.ticket-lines { list-style: none; margin: 0; padding: 0; }
+.ticket-lines li {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+.ticket-lines li:last-child { border-bottom: 0; }
+.ticket-qty {
+    flex-shrink: 0;
+    min-width: 2.25rem;
+    text-align: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: var(--surface-2);
+    border-radius: 6px;
+    padding: 2px 6px;
+}
+.ticket-note { color: var(--bad-ink); font-size: 0.875rem; margin-top: 2px; }
+.ticket-flag {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+.ticket-flag.is-preparing { background: var(--accent-soft); color: var(--accent-ink); }
+.ticket-flag.is-refund    { background: var(--warn-bg); color: var(--warn-ink); }
+.ticket-flag.is-cancelled { background: var(--bad-soft); color: var(--bad-ink); }
+.ticket-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ticket-actions form { flex: 1 1 auto; margin: 0; }
+.ticket-actions .btn { width: 100%; white-space: nowrap; }
+.ticket-total {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 12px 14px;
+    margin-top: 8px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
+}
+.ticket-total strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+
+.ticket-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 16px;
+}
+@media (min-width: 992px) { .ticket-grid { gap: 20px; } }
+
+.summary-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 16px; }
+.summary-line .label { color: var(--muted); font-weight: 600; }
+.summary-line .value { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* ---------- QR codes ---------- */
+.qr-figure { margin: 0; text-align: center; }
+.qr-figure img { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.qr-url { color: var(--muted); font-size: 0.78rem; word-break: break-all; margin: 8px 0 0; }
