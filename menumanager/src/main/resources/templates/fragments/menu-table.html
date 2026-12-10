@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+    Branch menu card: header with Import / Add item, then the dish table.
+    Shared by /staff (branch staff) and /manage/branch/{id} (owner).
+    branchLabel is the branch name shown under the title, or null.
+-->
+<section th:fragment="menuCard(branchLabel)" class="card" aria-labelledby="branchMenuTitle">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title-sm" id="branchMenuTitle">Branch menu</h2>
+            <p class="card-sub">
+                <th:block th:if="${branchLabel != null}"><span th:text="${branchLabel}">Branch</span>: </th:block>
+                <span th:text="${menuItemCount} == 1 ? '1 item' : ${menuItemCount} + ' items'">0 items</span>.
+                Each branch has its own menu.
+            </p>
+        </div>
+        <div class="card-head-actions">
+            <a th:if="${canImportMenu}" th:href="${importMenuUrl}" class="btn btn-outline-primary">
+                <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Import
+            </a>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addItemModal"
+                    onclick="window.resetStaffModal()">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add item
+            </button>
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(menuItems)}" class="card-body">
+        <div class="empty-panel">
+            <i class="bi bi-journal-plus empty-icon" aria-hidden="true"></i>
+            <p class="empty-title">No dishes yet</p>
+            <p class="mb-0">Add your first dish, or import a menu from another branch.</p>
+        </div>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(menuItems)}" class="table-responsive">
+        <table class="table table-hover menu-table">
+            <thead>
+                <tr>
+                    <th scope="col"><span class="visually-hidden">Photo</span></th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Category</th>
+                    <th scope="col" class="text-end">Price</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="item : ${menuItems}">
+                    <td>
+                        <img th:src="${item.imageUrl != null and !item.imageUrl.isEmpty()} ? ${item.imageUrl} : '/img/menu-placeholder.svg'"
+                             class="item-thumb" width="52" height="52" alt="" loading="lazy">
+                    </td>
+                    <td class="fw-semibold" th:text="${item.name}">Burger</td>
+                    <td><span class="chip" th:text="${item.category}">Mains</span></td>
+                    <td class="text-end num" th:text="'RM ' + ${#numbers.formatDecimal(item.price, 1, 2)}">RM 0.00</td>
+                    <td>
+                        <span class="chip"
+                              th:classappend="${item.status == 'AVAILABLE' ? 'chip-ok' : (item.status == 'PAUSED' ? 'chip-warn' : 'chip-bad')}"
+                              th:text="${item.status == 'AVAILABLE' ? 'Available' : (item.status == 'PAUSED' ? 'Paused' : (item.status == 'SOLD_OUT' ? 'Sold out' : (item.status == 'UNAVAILABLE' ? 'Not available' : item.status)))}">Available</span>
+                    </td>
+                    <td class="text-end">
+                        <div class="row-actions">
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                                        data-bs-toggle="dropdown" aria-expanded="false"
+                                        th:attr="aria-label='Change status of ' + ${item.name}">Status</button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="AVAILABLE"><button type="submit" class="dropdown-item"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>Available</button></form></li>
+                                    <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="PAUSED"><button type="submit" class="dropdown-item"><i class="bi bi-pause-circle me-2" aria-hidden="true"></i>Paused</button></form></li>
+                                    <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="SOLD_OUT"><button type="submit" class="dropdown-item"><i class="bi bi-slash-circle me-2" aria-hidden="true"></i>Sold out</button></form></li>
+                                    <li><form th:action="@{/staff/status/{id}(id=${item.id})}" method="post"><input type="hidden" name="status" value="UNAVAILABLE"><button type="submit" class="dropdown-item"><i class="bi bi-x-circle me-2" aria-hidden="true"></i>Not available</button></form></li>
+                                </ul>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary btn-icon"
+                                    data-bs-toggle="modal" data-bs-target="#addItemModal"
+                                    th:attr="data-id=${item.id}, data-name=${item.name}, data-category=${item.category}, data-price=${item.price}, data-desc=${item.description}, data-img=${item.imageUrl}, aria-label='Edit ' + ${item.name}"
+                                    onclick="window.populateStaffModal(this)" title="Edit">
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                            </button>
+                            <form th:action="@{/staff/delete/{id}(id=${item.id})}" method="post" onsubmit="return confirm('Delete this item?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Delete"
+                                        th:attr="aria-label='Delete ' + ${item.name}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+</body>
+</html>

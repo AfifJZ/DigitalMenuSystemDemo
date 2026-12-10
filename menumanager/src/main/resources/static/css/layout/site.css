@@ -15,6 +15,7 @@ body.auth-page {
 .customer-header {
     background: var(--brand);
     color: #fff;
+    border-bottom: 3px solid var(--accent-bright);
 }
 .customer-header .brand-name {
     font-size: 1.1rem;
@@ -23,7 +24,7 @@ body.auth-page {
 }
 .customer-header .table-tag {
     font-size: 0.9rem;
-    color: #dfe9e3;
+    color: var(--on-brand-muted);
 }
 .customer-header .btn-header {
     color: #fff;
@@ -35,6 +36,9 @@ body.auth-page {
     background: rgba(255, 255, 255, 0.12);
     color: #fff;
 }
+/* The amber focus ring is too dark on charcoal; use the bright one here. */
+.customer-header a:focus-visible,
+.customer-header .btn:focus-visible { outline-color: var(--accent-bright); }
 
 @media (min-width: 992px) {
     .customer-header .brand-name { font-size: 1.3rem; }

@@ -1,0 +1,84 @@
+/* ==========================================================================
+   pages/chef.css
+   Chef display (/chef): a dark, high-contrast board for a wall screen.
+   Large type so orders read from a few metres away.
+   ========================================================================== */
+
+body.chef-page {
+    background: #151311;
+    color: #f5f5f4;
+}
+
+.chef-header {
+    background: var(--brand);
+    border-bottom: 3px solid var(--accent-bright);
+    padding: 18px 0;
+}
+.chef-header h1 { color: #fff; font-size: 1.75rem; font-weight: 800; margin: 0; }
+.chef-live { color: var(--on-brand-muted); font-size: 0.9rem; margin: 4px 0 0; }
+.live-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+    animation: live-pulse 2s ease-in-out infinite;
+}
+@keyframes live-pulse { 50% { opacity: 0.4; } }
+
+.queue-count { font-size: 2.5rem; font-weight: 800; line-height: 1; color: var(--accent-bright); font-variant-numeric: tabular-nums; }
+.queue-label { color: var(--on-brand-muted); font-size: 0.9rem; }
+
+.chef-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 20px;
+}
+
+.chef-card {
+    background: var(--brand);
+    border: 1px solid #3f3a34;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+.chef-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    background: #2f2b26;
+    border-bottom: 1px solid #3f3a34;
+}
+.chef-card .order-num { font-size: 1.6rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.chef-table {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: var(--accent-bright);
+    color: var(--brand);
+    font-weight: 800;
+    font-size: 1rem;
+    vertical-align: middle;
+}
+.chef-time { color: var(--on-brand-muted); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.chef-card-body { padding: 8px 20px 16px; }
+
+.chef-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid #3f3a34;
+}
+.chef-item:last-child { border-bottom: none; }
+.chef-item .item-qty { min-width: 44px; font-size: 1.35rem; font-weight: 800; color: var(--accent-bright); text-align: center; }
+.chef-item .item-name { font-size: 1.25rem; font-weight: 700; color: #fff; }
+.chef-item .item-note { font-size: 1rem; color: #fcd34d; margin-top: 4px; }
+
+.chef-empty { text-align: center; padding: 80px 20px; }
+.chef-empty i { font-size: 4.5rem; color: #57534e; }
+.chef-empty h2 { color: #d6d3d1; font-size: 1.5rem; margin-top: 16px; }
+.chef-empty p { color: #a8a29e; }

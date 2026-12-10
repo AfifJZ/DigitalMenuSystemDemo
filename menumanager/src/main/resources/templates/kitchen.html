@@ -3,118 +3,116 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kitchen Queue - Staff</title>
-    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <title>Kitchen - Staff</title>
+    <th:block th:replace="~{fragments/head :: adminAssets}"></th:block>
 </head>
-<body class="bg-light">
+<body class="admin">
 
     <div th:replace="~{fragments/admin-navbar :: adminNav('kitchen')}"></div>
-
     <div th:replace="~{fragments/admin-branch-bar :: branchBar}"></div>
 
-    <div class="container-fluid my-4 px-4">
-        <h3 class="fw-bold mb-4"><i class="bi bi-fire text-danger me-2"></i>Active Kitchen Orders</h3>
-        
-        <div class="row row-cols-1 row-cols-md-3 row-cols-xl-4 g-4">
-            
-            <div class="col" th:each="order : ${orders}">
-                
-                <div class="card h-100 shadow-sm" th:classappend="${order.status == 'CANCELLED'} ? 'border-danger' : 'border-0'">
-                    
-                    <div class="card-header d-flex justify-content-between align-items-center" 
-                         th:classappend="${order.status == 'CANCELLED'} ? 'bg-danger text-white' : (${order.status == 'REFUND_REQUESTED'} ? 'bg-warning text-dark' : 'bg-dark text-white')">
-                        <div>
-                            <span class="fw-bold">Order #<span th:text="${order.id}">1</span></span>
-                            <span class="badge bg-warning text-dark ms-2">
-                                <span th:text="${order.tableNumber == null or order.tableNumber == 0} ? 'Counter' : 'Table ' + ${order.tableNumber}">Table 1</span>
-                            </span>
+    <main id="main" class="admin-main" tabindex="-1">
+        <div class="admin-container">
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">Kitchen</h1>
+                    <p class="page-sub">Paid orders waiting to be made. This page refreshes every 15 seconds.</p>
+                </div>
+                <div class="page-actions">
+                    <a href="/chef" class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">
+                        <i class="bi bi-display me-1" aria-hidden="true"></i>Chef display
+                        <span class="visually-hidden">(opens in a new tab)</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="ticket-grid" th:unless="${#lists.isEmpty(orders)}">
+                <article class="ticket" th:each="order : ${orders}"
+                         th:classappend="${order.status == 'CANCELLED'} ? 'is-cancelled' : (${order.status == 'REFUND_REQUESTED'} ? 'is-refund' : (${order.preparingAt != null} ? 'is-preparing' : ''))">
+                    <div class="ticket-head">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h2 class="ticket-no">Order #<span th:text="${order.id}">1</span></h2>
+                            <span class="chip chip-accent"
+                                  th:text="${order.tableNumber == null or order.tableNumber == 0} ? 'Counter' : 'Table ' + ${order.tableNumber}">Table 1</span>
                         </div>
-                        <span class="badge bg-light text-dark" th:text="${#temporals.format(order.orderTime, 'HH:mm')}">12:00</span>
+                        <span class="ticket-time" th:text="${#temporals.format(order.orderTime, 'HH:mm')}">12:00</span>
                     </div>
-                    
-                    <div class="card-body">
-                        <div th:if="${order.status == 'KITCHEN' and order.preparingAt != null}" class="alert alert-info py-1 px-2 text-center small fw-bold mb-3">
-                            <i class="bi bi-fire" aria-hidden="true"></i> Preparing since <span th:text="${#temporals.format(order.preparingAt, 'HH:mm')}">12:00</span>
+
+                    <div class="ticket-body">
+                        <div th:if="${order.status == 'KITCHEN' and order.preparingAt != null}" class="ticket-flag is-preparing">
+                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                            <span>Preparing since <span th:text="${#temporals.format(order.preparingAt, 'HH:mm')}">12:00</span></span>
                         </div>
-                        <div th:if="${order.status == 'CANCELLED'}" class="alert alert-danger py-1 px-2 text-center small fw-bold mb-3">
-                            <i class="bi bi-exclamation-triangle-fill"></i> ORDER CANCELLED
+                        <div th:if="${order.status == 'CANCELLED'}" class="ticket-flag is-cancelled">
+                            <i class="bi bi-x-octagon" aria-hidden="true"></i>
+                            <span>Order cancelled</span>
                         </div>
-                        <div th:if="${order.status == 'REFUND_REQUESTED'}" class="alert alert-warning py-2 px-3 small fw-bold mb-3">
-                            <div class="d-flex align-items-start gap-2">
-                                <i class="bi bi-arrow-counterclockwise fs-5"></i>
-                                <div>
-                                    Refund requested by customer
-                                    <div class="fw-normal mt-1" th:if="${order.staffNote != null and !order.staffNote.isEmpty()}">
-                                        Reason: <span class="fw-bold" th:text="${order.staffNote}"></span>
-                                    </div>
+                        <div th:if="${order.status == 'REFUND_REQUESTED'}" class="ticket-flag is-refund">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <div>
+                                Customer asked for a refund
+                                <div class="fw-normal mt-1" th:if="${order.staffNote != null and !order.staffNote.isEmpty()}">
+                                    Reason: <span class="fw-semibold" th:text="${order.staffNote}"></span>
                                 </div>
                             </div>
                         </div>
 
-                        <ul class="list-group list-group-flush mb-3">
-                            <li class="list-group-item px-0 d-flex justify-content-between align-items-start" th:each="item : ${orderItemsMap[order.id]}">
+                        <ul class="ticket-lines">
+                            <li th:each="item : ${orderItemsMap[order.id]}">
                                 <div>
-                                    <span class="fw-bold text-dark" th:text="${item.name}">Item Name</span>
-                                    <div th:if="${item.note != null and !item.note.isEmpty()}" class="text-danger small mt-1">
-                                        <i class="bi bi-chat-left-text"></i> Note: <span th:text="${item.note}"></span>
+                                    <span class="fw-semibold" th:text="${item.name}">Item Name</span>
+                                    <div th:if="${item.note != null and !item.note.isEmpty()}" class="ticket-note">
+                                        Note: <span th:text="${item.note}"></span>
                                     </div>
                                 </div>
-                                <span class="badge bg-dark fs-6" th:text="'x' + ${item.quantity}">x1</span>
+                                <span class="ticket-qty" th:text="'x' + ${item.quantity}">x1</span>
                             </li>
                         </ul>
                     </div>
-                    
-                    <div class="card-footer bg-white border-top-0 pt-0">
-                        <div th:if="${order.status == 'KITCHEN'}" class="d-flex gap-2">
-                            <form th:if="${order.preparingAt == null}" th:action="@{/kitchen/prepare/{id}(id=${order.id})}" method="post" class="flex-grow-1">
-                                <button type="submit" class="btn btn-outline-brand w-100">
-                                    <i class="bi bi-fire" aria-hidden="true"></i> Start preparing
+
+                    <div class="ticket-foot">
+                        <div th:if="${order.status == 'KITCHEN'}" class="ticket-actions">
+                            <form th:if="${order.preparingAt == null}" th:action="@{/kitchen/prepare/{id}(id=${order.id})}" method="post">
+                                <button type="submit" class="btn btn-outline-brand">Start preparing</button>
+                            </form>
+                            <form th:action="@{/kitchen/complete/{id}(id=${order.id})}" method="post">
+                                <button type="submit" class="btn btn-brand">
+                                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Mark ready
                                 </button>
                             </form>
-                            <form th:action="@{/kitchen/complete/{id}(id=${order.id})}" method="post" class="flex-grow-1">
-                                <button type="submit" class="btn btn-brand w-100">
-                                    <i class="bi bi-check-circle" aria-hidden="true"></i> Mark ready
-                                </button>
-                            </form>
-                            <form th:action="@{/kitchen/cancel/{id}(id=${order.id})}" method="post"
+                            <form th:action="@{/kitchen/cancel/{id}(id=${order.id})}" method="post" class="flex-grow-0"
                                   onsubmit="return confirm('Cancel this order?');">
-                                <button type="submit" class="btn btn-outline-danger" th:attr="aria-label='Cancel order ' + ${order.id}">
-                                    <i class="bi bi-x-circle" aria-hidden="true"></i> Cancel
-                                </button>
+                                <button type="submit" class="btn btn-outline-danger" th:attr="aria-label='Cancel order ' + ${order.id}">Cancel</button>
                             </form>
                         </div>
-                        <div th:if="${order.status == 'REFUND_REQUESTED'}" class="d-flex gap-2">
-                            <form th:action="@{/kitchen/refund/approve/{id}(id=${order.id})}" method="post" class="flex-grow-1"
+                        <div th:if="${order.status == 'REFUND_REQUESTED'}" class="ticket-actions">
+                            <form th:action="@{/kitchen/refund/approve/{id}(id=${order.id})}" method="post"
                                   onsubmit="return confirm('Approve refund for this order?');">
-                                <button type="submit" class="btn btn-danger w-100">
-                                    <i class="bi bi-check2-circle" aria-hidden="true"></i> Approve refund
-                                </button>
+                                <button type="submit" class="btn btn-danger">Approve refund</button>
                             </form>
                             <form th:action="@{/kitchen/refund/deny/{id}(id=${order.id})}" method="post"
                                   onsubmit="return confirm('Deny the refund and restore the order?');">
                                 <button type="submit" class="btn btn-outline-secondary">Deny refund</button>
                             </form>
                         </div>
-                        <div th:if="${order.status == 'CANCELLED'}">
+                        <div th:if="${order.status == 'CANCELLED'}" class="ticket-actions">
                             <form th:action="@{/kitchen/dismiss/{id}(id=${order.id})}" method="post">
-                                <button type="submit" class="btn btn-secondary w-100">
-                                    <i class="bi bi-archive" aria-hidden="true"></i> Dismiss
+                                <button type="submit" class="btn btn-outline-secondary">
+                                    <i class="bi bi-archive me-1" aria-hidden="true"></i>Dismiss
                                 </button>
                             </form>
                         </div>
                     </div>
-
-                </div>
+                </article>
             </div>
 
-            <div th:if="${#lists.isEmpty(orders)}" class="col-12 w-100 text-center py-5">
-                <i class="bi bi-cup-hot text-muted" style="font-size: 4rem;"></i>
-                <h4 class="text-muted mt-3">No active orders</h4>
-                <p class="text-secondary">No active orders at the moment.</p>
+            <div th:if="${#lists.isEmpty(orders)}" class="empty-panel py-5">
+                <i class="bi bi-cup-hot empty-icon" aria-hidden="true"></i>
+                <p class="empty-title">No orders in the kitchen</p>
+                <p class="mb-0">New paid orders appear here on their own.</p>
             </div>
-
         </div>
-    </div>
+    </main>
 
     <th:block th:replace="~{fragments/head :: bootstrapJs}"></th:block>
     <script src="/js/admin/kitchen.js"></script>

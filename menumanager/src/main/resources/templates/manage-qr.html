@@ -3,44 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Table QR Codes</title>
-    <th:block th:replace="~{fragments/head :: assets}"></th:block>
+    <title>Table QR codes</title>
+    <th:block th:replace="~{fragments/head :: adminAssets}"></th:block>
     <link rel="stylesheet" href="/css/pages/qr.css">
 </head>
-<body class="bg-light">
+<body class="admin">
 
-    <div th:replace="~{fragments/admin-navbar :: adminNav('qr')}"></div>
+    <div class="no-print" th:insert="~{fragments/admin-navbar :: adminNav('qr')}"></div>
 
-    <div class="container my-4">
-        <div class="d-flex justify-content-start mb-3 no-print">
-            <button type="button" class="btn btn-primary fw-bold" onclick="window.print()">
-                <i class="bi bi-printer me-1"></i>Print QR Codes
-            </button>
-        </div>
-
-        <div class="text-center mb-4 no-print">
-            <h3 class="fw-bold mb-1" th:text="${branch.name}">Branch</h3>
-            <p class="text-muted mb-0" th:text="${branch.location}">Location</p>
-            <p class="small text-secondary mt-2">
-                Scan each QR code to open the menu for that table (Tables 1 to <span th:text="${tableCount}">10</span>).
-            </p>
-        </div>
-
-        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-4 justify-content-center">
-            <div class="col qr-card" th:each="t : ${#numbers.sequence(1, tableCount)}">
-                <div class="card shadow-sm border-0 h-100 text-center">
-                    <div class="card-body p-3">
-                        <h5 class="fw-bold text-primary mb-3">Table <span th:text="${t}">1</span></h5>
-                        <img th:src="@{/manage/qr/{branchId}/image(branchId=${branch.id}, table=${t})}"
-                             th:alt="'QR code for table ' + ${t}"
-                             class="img-fluid border rounded">
-                        <p class="small text-muted mt-2 mb-0 text-break"
-                           th:text="${customerUrls[t]}">URL</p>
-                    </div>
+    <main id="main" class="admin-main" tabindex="-1">
+        <div class="admin-container">
+            <div class="page-head no-print">
+                <div>
+                    <h1 class="page-title" th:text="${branch.name}">Branch</h1>
+                    <p class="page-sub">
+                        <span th:text="${branch.location}">Location</span>.
+                        One code per table, tables 1 to <span th:text="${tableCount}">10</span>.
+                        Each code opens the menu for that table.
+                    </p>
+                </div>
+                <div class="page-actions">
+                    <button type="button" class="btn btn-primary" onclick="window.print()">
+                        <i class="bi bi-printer me-1" aria-hidden="true"></i>Print QR codes
+                    </button>
                 </div>
             </div>
+
+            <div class="qr-grid">
+                <figure class="qr-card m-0" th:each="t : ${#numbers.sequence(1, tableCount)}">
+                    <h2>Table <span th:text="${t}">1</span></h2>
+                    <img th:src="@{/manage/qr/{branchId}/image(branchId=${branch.id}, table=${t})}"
+                         th:alt="'QR code for table ' + ${t}" width="180" height="180">
+                    <figcaption class="qr-url" th:text="${customerUrls[t]}">URL</figcaption>
+                </figure>
+            </div>
         </div>
-    </div>
+    </main>
 
     <th:block th:replace="~{fragments/head :: bootstrapJs}"></th:block>
 </body>

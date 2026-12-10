@@ -1,7 +1,7 @@
 /* ==========================================================================
    pages/auth.css
-   Staff sign in, register, verify email, forgot and reset password.
-   Plain calm background; no gradients.
+   Staff sign in, register, verify email, forgot and reset password, and
+   the error page. A centred card on the paper background; no gradients.
    ========================================================================== */
 
 body.auth-page {
@@ -15,29 +15,68 @@ body.auth-page {
     flex: 1;
     width: 100%;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 20px;
 }
+
+.auth-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--ink);
+}
+.auth-brand img { border-radius: 7px; }
 
 .auth-card {
-    max-width: 480px;
+    width: 100%;
+    max-width: 460px;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
 }
+.auth-card .card-body { padding: 24px; }
+.auth-title { font-size: 1.5rem; font-weight: 800; margin: 0 0 4px; }
+.auth-sub { color: var(--muted); font-size: 0.95rem; margin: 0; }
+.auth-head { margin-bottom: 24px; }
 
-.nav-pills .nav-link { border-radius: var(--radius); color: var(--brand); }
-.nav-pills .nav-link.active { background-color: var(--brand); color: #fff; }
+/* Sign in / Register switch */
+.auth-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 24px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+.auth-switch .nav-link {
+    width: 100%;
+    min-height: 40px;
+    border-radius: 6px;
+    color: var(--muted);
+    font-weight: 600;
+}
+.auth-switch .nav-link:hover { color: var(--ink); }
+.auth-switch .nav-link.active { background: var(--brand); color: #fff; }
 
 /* One-time code input on the verify-email page */
 .otp-input {
     font-size: 1.5rem;
     letter-spacing: 0.5rem;
     text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 
-body.auth-page .site-footer { width: 100%; max-width: 480px; }
+body.auth-page .site-footer { width: 100%; max-width: 460px; }
 
 /* Tablet and desktop: more breathing room around the card. */
 @media (min-width: 576px) {
     body.auth-page { padding-top: 48px; }
+    .auth-card .card-body { padding: 36px 40px; }
 }

@@ -1,7 +1,9 @@
 /* ==========================================================================
    base/tokens.css
-   Design tokens shared by every page. Colour pairs used for text are
-   checked for WCAG AA contrast (4.5:1 or better).
+   Design tokens shared by every page: warm charcoal brand, amber accent,
+   stone neutrals. Contrast ratios are WCAG 2.x, measured for each pair
+   used as text (AA needs 4.5:1 for body text, 3:1 for large text and
+   UI boundaries).
 
    Breakpoints used across the stylesheets (Bootstrap's own):
      mobile   < 576px
@@ -10,29 +12,76 @@
    ========================================================================== */
 
 :root {
-    --ink: #1d1f1c;          /* body text           15.9:1 on --paper */
-    --muted: #57534c;        /* secondary text       7.2:1 on --paper */
-    --paper: #faf7f2;        /* page background                       */
-    --surface: #ffffff;
-    --line: #e3dccf;
-    --brand: #1f3a2e;        /* deep green          11.9:1 with white */
-    --brand-soft: #e7efe9;
-    --accent: #9c3b1f;       /* terracotta, prices   6.6:1 on white   */
-    --accent-soft: #f6e7e1;
-    --ok: #256b3a;
+    /* Text and surfaces */
+    --ink: #1c1917;          /* body text           16.5:1 on --paper */
+    --muted: #57534e;        /* secondary text       7.2:1 on --paper */
+    --paper: #faf8f5;        /* page background                       */
+    --surface: #ffffff;      /* cards, panels                         */
+    --surface-2: #f5f2ed;    /* table heads, insets                   */
+    --line: #e7e2da;         /* dividers, card borders                */
+    --line-strong: #8a8178;  /* form control borders  3.8:1 on white  */
+
+    /* Brand */
+    --brand: #24211d;        /* warm charcoal        16.0:1 with white */
+    --brand-hover: #3f3a34;  /*                      11.3:1 with white */
+    --brand-active: #14120f;
+    --brand-soft: #f1ede6;   /* tint for selected / info panels        */
+    --on-brand-muted: #d6d3d1; /* secondary text on --brand  10.8:1    */
+    --accent: #b45309;       /* amber, prices        5.0:1 on white    */
+    --accent-ink: #92400e;   /* amber text on --accent-soft  6.5:1     */
+    --accent-soft: #fdf3e7;
+    --accent-bright: #f59e0b;/* indicator on --brand only    7.5:1     */
+
+    /* Status (always paired with a word or icon, never colour alone) */
+    --ok: #1f6b3a;           /* 6.5:1 on white */
+    --ok-soft: #e8f3ec;
+    --ok-ink: #166534;       /* 6.3:1 on --ok-soft */
     --warn-bg: #fff4d6;
-    --warn-ink: #6b4a00;
+    --warn-ink: #6b4a00;     /* 7.4:1 on --warn-bg */
+    --bad: #b42318;          /* 6.6:1 on white */
+    --bad-soft: #fbeaea;
+    --bad-ink: #8a1c1c;      /* 8.0:1 on --bad-soft */
+
+    /* Shape and depth */
     --radius: 8px;
     --radius-lg: 12px;
+    --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
+    --shadow-md: 0 8px 24px rgba(28, 25, 23, 0.10);
+    --focus-ring: 0 0 0 3px rgba(180, 83, 9, 0.35);
 
+    /* Motion */
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --dur: 150ms;
+
+    /* Bootstrap mapping, so utilities like .text-primary follow the brand. */
     --bs-body-color: var(--ink);
+    --bs-body-bg: var(--paper);
     --bs-body-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --bs-border-color: var(--line);
     --bs-border-radius: var(--radius);
-    --bs-link-color-rgb: 31, 58, 46;
-    --bs-link-hover-color-rgb: 20, 38, 30;
+    --bs-border-radius-lg: var(--radius-lg);
+    --bs-primary: #24211d;
+    --bs-primary-rgb: 36, 33, 29;
+    --bs-secondary-color: var(--muted);
+    --bs-tertiary-bg: var(--surface-2);
+    --bs-link-color: #24211d;
+    --bs-link-color-rgb: 36, 33, 29;
+    --bs-link-hover-color: #92400e;
+    --bs-link-hover-color-rgb: 146, 64, 14;
+    --bs-focus-ring-color: rgba(180, 83, 9, 0.35);
+    --bs-primary-bg-subtle: var(--brand-soft);
+    --bs-primary-border-subtle: var(--line);
+    --bs-primary-text-emphasis: var(--brand);
+    --bs-secondary-bg-subtle: var(--surface-2);
+    --bs-secondary-text-emphasis: var(--muted);
 }
 
 body {
     min-height: 100vh;
-    background-color: #ffffff;
+    background-color: var(--paper);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
 }
+
+h1, h2, h3, h4, h5, h6 { color: var(--ink); letter-spacing: -0.01em; }
+a { text-underline-offset: 2px; }
