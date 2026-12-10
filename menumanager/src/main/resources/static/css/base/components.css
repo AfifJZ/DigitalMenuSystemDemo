@@ -152,10 +152,14 @@ select:focus-visible,
     --bs-card-inner-border-radius: calc(var(--radius-lg) - 1px);
     --bs-card-cap-bg: var(--surface);
     --bs-card-bg: var(--surface);
+    /* Card padding goes through Bootstrap's variables so it only applies
+       inside .card. The customer menu reuses .card-body inside .menu-card,
+       which sets its own spacing. */
+    --bs-card-spacer-y: 20px;
+    --bs-card-spacer-x: 20px;
     box-shadow: var(--shadow-sm);
 }
 .card-header { font-weight: 700; padding: 14px 20px; }
-.card-body { padding: 20px; }
 .card-footer { background: var(--surface); border-top-color: var(--line); padding: 14px 20px; }
 .card-title-sm {
     font-size: 1rem;
