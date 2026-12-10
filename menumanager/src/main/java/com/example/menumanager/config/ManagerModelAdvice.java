@@ -3,6 +3,7 @@ package com.example.menumanager.config;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -20,6 +21,15 @@ public class ManagerModelAdvice {
 
     @Autowired private ManagerAuthService authService;
     @Autowired private OrganizationRepository organizationRepo;
+
+    @Value("${app.publicBaseUrl:}")
+    private String publicBaseUrl;
+
+    /** Absolute site address for link-preview tags (og:url, og:image). */
+    @ModelAttribute("publicBaseUrl")
+    public String publicBaseUrl() {
+        return publicBaseUrl == null ? "" : publicBaseUrl.replaceAll("/+$", "");
+    }
 
     @ModelAttribute
     public void addManagerContext(HttpServletRequest request, HttpSession httpSession, Model model) {

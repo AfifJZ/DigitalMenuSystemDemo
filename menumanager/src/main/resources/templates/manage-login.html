@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Staff sign in</title>
+    <meta name="description" content="Digital Menu System: QR ordering, a kitchen display, billing and revenue reports for small restaurant chains. Final year project built with Spring Boot and MySQL.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Digital Menu System">
+    <meta property="og:title" content="Digital Menu System">
+    <meta property="og:description" content="QR ordering, a kitchen display, billing and revenue reports for small restaurant chains.">
+    <meta property="og:url" th:content="${publicBaseUrl} + '/'">
+    <meta property="og:image" th:content="${publicBaseUrl} + '/img/og-preview.png'">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="627">
+    <meta name="twitter:card" content="summary_large_image">
     <th:block th:replace="~{fragments/head :: assets}"></th:block>
     <link rel="stylesheet" href="/css/pages/auth.css">
 </head>
